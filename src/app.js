@@ -25,7 +25,7 @@ const aktif = () => S.pesanan.find((q) => q.id === S.aktif) || S.pesanan[0];
 const tukarDari = (o) => (o ? (o.tukar ??= {}) : (S.tukar ??= {}));
 const cariBarang = (r, id) => { for (const [i, l] of r.lantai.entries()) { const q = l.perabot.find((e) => e.id === id); if (q) return { q, i, ruang: l.ruang.find((e) => q.x >= e.x && q.x <= e.x + e.w && q.z >= e.z && q.z <= e.z + e.d) }; } };
 const diganti = (r, t) => Object.entries(t || {}).map(([id, v]) => { const b = cariBarang(r, id); return b && { ...b, id, gol: KATALOG[golongan(b.q)], baru: pilihanBarang(b.q, v), lama: pilihanBarang(b.q) }; }).filter(Boolean);
-const galeri = (v, isi) => `<div class="galeri">${isi.map(([f, n]) => `<figure><img src="aset/foto/${v}-${f}.webp" alt="${n}" loading="lazy" width="1200" height="800"><figcaption>${n}</figcaption></figure>`).join('')}</div>`;
+const galeri = (v, isi) => `<div class="galeri" tabindex="0" role="group" aria-label="Foto ruangan">${isi.map(([f, n]) => `<figure><img src="aset/foto/${v}-${f}.webp" alt="${n}" loading="lazy" width="1200" height="800"><figcaption>${n}</figcaption></figure>`).join('')}</div>`;
 let viewer = null, UI = {}, timPilih = null;
 
 const I = (d) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
