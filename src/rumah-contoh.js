@@ -8,6 +8,10 @@ const dinding = (dari, ke, bukaan = [], luar = false) => ({ dari, ke, bukaan, lu
 const ruang = (id, nama, jenis, x, z, w, d, kam) => ({ id, nama, jenis, x, z, w, d, kam });
 const p = (jenis, x, z, w, d, putar = 0) => ({ jenis, x, z, w, d, putar });
 
+const pil = (pilih, x, z, putar = 0) => ({ ...p('hiasan', x, z, 0.2, 0.2, putar), pilih });
+// tiap barang punya id tetap supaya pilihan klien tidak tertukar saat denah direvisi
+const beriId = (r) => r.lantai.forEach((l, i) => { const ada = new Set(l.perabot.map((q) => q.id)); for (const q of l.perabot) if (!q.id) { let k = 1; while (ada.has(`${i}-${q.jenis}${k}`)) k++; q.id = `${i}-${q.jenis}${k}`; ada.add(q.id); } });
+
 const v1 = {
   skema: 1,
   nama: 'Rumah contoh 8,5 × 8,5 m',
@@ -44,15 +48,15 @@ const v1 = {
       ],
       pagar: [],
       perabot: [
-        p('dapur', 1.75, 0.36, 2.9, 0.6), p('kulkas', 0.36, 0.36, 0.56, 0.6),
+        p('dapur', 1.95, 0.36, 2.5, 0.6), p('kulkas', 0.36, 0.36, 0.56, 0.6),
         p('meja', 2.6, 2.45, 1.4, 0.75), p('kursi', 2.25, 2, 0.4, 0.4, 2), p('kursi', 2.95, 2, 0.4, 0.4, 2), p('kursi', 2.25, 2.9, 0.4, 0.4), p('kursi', 2.95, 2.9, 0.4, 0.4),
-        p('karpet', 2.9, 4.6, 1.9, 1.4), p('sofa', 4.55, 4.55, 1.9, 0.8, 1), p('tv', 1.15, 4.4, 1.4, 0.3, 3),
-        p('lampu', 2.6, 2.45, 0.4, 0.4), p('lampu', 6.9, 5.2, 0.4, 0.4), p('lukisan', 5.18, 7.1, 1.3, 0.03, 3), p('lukisan', 3.1, 5.67, 1.1, 0.03),
+        p('karpet', 2.9, 4.6, 1.9, 1.4), p('sofa', 4.55, 4.55, 1.9, 0.8, 1), p('meja', 3.35, 4.55, 0.9, 0.55, 1), p('hiasan', 3.35, 4.7, 0.2, 0.2), p('tv', 1.15, 4.4, 1.4, 0.3, 3), p('layar', 1.13, 4.4, 1.3, 0.2, 3), p('suara', 1.15, 4.4, 1.3, 0.2, 3), pil('hias-buah', 2.6, 2.45), 
+        p('lampu', 2.6, 2.45, 0.4, 0.4), p('lampu', 6.9, 5.2, 0.4, 0.4), p('lukisan', 5.18, 7.1, 1.3, 0.03, 3), { ...p('lukisan', 3.1, 5.67, 1.1, 0.03), pilih: 'luk-tegak' },
         p('kasur', 0.85, 7.4, 1.2, 2, 2), p('lemari', 2.62, 7.9, 1, 0.55, 1),
-        p('meja', 4.1, 7.2, 1.2, 0.5), p('kursi', 4.1, 6.75, 0.4, 0.4, 2), p('lemari', 3.35, 6.95, 1.6, 0.35, 1),
+        p('meja', 4.16, 7.2, 1.2, 0.5), p('kursi', 4.16, 6.75, 0.4, 0.4, 2), p('lemari', 3.35, 6.95, 1.6, 0.35, 3), pil('hias-laptop', 4.0, 7.2, 2), pil('hias-lampu', 4.56, 7.22), pil('hias-buku', 3.35, 7.35, 3), pil('hias-sukulen', 3.35, 6.5),
         p('kloset', 5.55, 0.5, 0.4, 0.65), p('wastafel', 6.4, 0.45, 0.5, 0.42),
         p('motor', 7.25, 1.2, 0.6, 1.8), p('motor', 7.98, 1.2, 0.6, 1.8),
-        p('karpet', 6.9, 5.2, 1.9, 1.7), p('sofa', 8, 5.2, 2, 0.8, 1), p('meja', 6.9, 5.2, 0.9, 0.55, 1), p('kursi', 5.65, 5.65, 0.6, 0.6, 3), p('tanaman', 8.1, 8.1, 0.45, 0.45), p('tanaman', 3.4, 9.5, 0.45, 0.45),
+        p('karpet', 6.9, 5.2, 1.9, 1.7), p('sofa', 8, 5.2, 2, 0.8, 1), p('meja', 6.9, 5.2, 0.9, 0.55, 1), pil('hias-vas', 6.9, 5.4), p('kursi', 5.7, 5.7, 0.6, 0.6, 3), p('tanaman', 8.05, 8.05, 0.45, 0.45), p('tanaman', 3.4, 9.5, 0.45, 0.45),
       ],
     },
     {
@@ -83,11 +87,11 @@ const v1 = {
       pagar: [[[0.97, 0.9], [0.97, 4.95]], [[0.06, 4.95], [0.97, 4.95]], [[4.78, 9.84], [8.32, 9.84], 'kaca'], [[3.04, 8.6], [3.04, 9.8], 'kaca']],
       perabot: [
         p('mesincuci', 2.75, 0.4, 0.6, 0.6), p('wastafel', 4.68, 0.35, 0.6, 0.45),
-        p('karpet', 2.9, 3.9, 2, 1.6), p('sofa', 2.9, 5.2, 2, 0.8), p('tv', 2.9, 2.2, 1.6, 0.3, 2), p('partisi', 2.9, 1.95, 2.9, 0.06), p('tanaman', 4.75, 2.1, 0.42, 0.42), p('lampu', 2.9, 3.9, 0.4, 0.4),
+        p('karpet', 2.9, 3.9, 2, 1.6), { ...p('sofa', 2.9, 5.2, 2, 0.8), pilih: 'sofa-krem' }, { ...p('meja', 2.9, 4.1, 0.9, 0.55), pilih: 'mt-marmer' }, pil('hias-sukulen', 2.9, 4.1), p('tv', 2.9, 2.24, 1.6, 0.3, 2), { ...p('layar', 2.9, 2.2, 1.3, 0.2, 2), pilih: 'layar-65' }, { ...p('suara', 2.9, 2.24, 1.3, 0.2, 2), pilih: 'suara-lantai' }, p('partisi', 2.9, 1.95, 2.9, 0.06), { ...p('tanaman', 4.7, 2.5, 0.42, 0.42), pilih: 'tnm-tinggi' }, p('lampu', 2.9, 3.9, 0.4, 0.4),
         p('kloset', 7.9, 0.5, 0.4, 0.65), p('wastafel', 6.2, 0.35, 0.6, 0.45),
-        p('kasur', 7.26, 2.75, 1.4, 2, 1), p('nakas', 8.2, 3.75, 0.42, 0.38, 1), p('karpet', 6.6, 2.9, 1.5, 2, 0), p('lemari', 6.6, 4.7, 1.6, 0.55),
-        p('kasur', 7.26, 7.1, 1.8, 2, 1), p('nakas', 8.22, 5.98, 0.36, 0.36, 1), p('nakas', 8.22, 8.22, 0.36, 0.36, 1), p('karpet', 6.6, 7.1, 1.6, 2.2, 0), p('lukisan', 5.18, 8.05, 0.7, 0.03, 3), p('lemari', 7.3, 5.48, 2, 0.55, 2),
-        p('kasur', 0.85, 7.35, 1.2, 2, 2), p('meja', 2.55, 7.6, 0.9, 0.5, 1),
+        { ...p('kasur', 7.26, 2.75, 1.4, 2, 1), pilih: 'kasur-zaitun' }, p('nakas', 8.2, 3.75, 0.42, 0.38, 1), pil('hias-lampu', 8.22, 3.75), p('karpet', 6.6, 2.9, 1.5, 2, 0), p('lemari', 6.6, 4.7, 1.6, 0.55),
+        p('kasur', 7.26, 7.1, 1.6, 2, 1), p('nakas', 8.22, 5.98, 0.36, 0.36, 1), p('nakas', 8.22, 8.22, 0.36, 0.36, 1), pil('hias-lampu', 8.22, 5.98), pil('hias-lampu', 8.22, 8.22), p('karpet', 6.6, 7.1, 1.6, 2.2, 0), { ...p('lukisan', 5.18, 7.88, 0.9, 0.03, 3), pilih: 'luk-tegak' }, p('lemari', 7.3, 5.48, 2, 0.55, 2),
+        p('kasur', 0.85, 7.35, 1.2, 2, 2), p('meja', 2.55, 7.6, 0.9, 0.5, 1), pil('hias-lampu', 2.55, 7.87), pil('hias-laptop', 2.55, 7.4, 1),
         p('sajadah', 3.55, 7, 0.6, 1.1), p('sajadah', 4.35, 7, 0.6, 1.1),
         p('kursi', 6.4, 9.2, 0.55, 0.55), p('tanaman', 8, 9.4, 0.45, 0.45), p('tanaman', 3.5, 9.4, 0.45, 0.45),
       ],
@@ -142,14 +146,15 @@ const v1 = {
 }
 
 
-const v2 = JSON.parse(JSON.stringify(v1));
+beriId(v1); v1.cahaya = 'v1';
+const v2 = JSON.parse(JSON.stringify(v1)); v2.cahaya = 'v2';
 v2.lantai[1].dinding[1].bukaan[0] = { ...jendela(0.7, 1.6, 0.7), bingkai: 0.35 };
 v2.lantai[1].dinding.splice(5, 1); // sekat mushola dibuka
 {
   const f = v2.lantai[0].perabot;
   const i = f.findIndex((q) => q.jenis === 'meja');
   f.splice(i, 5, p('meja', 2.3, 2.15, 1.6, 0.7), p('kursi', 1.85, 2.68, 0.4, 0.4), p('kursi', 2.7, 2.68, 0.4, 0.4), p('lemari', 4.75, 2.4, 1.2, 0.4, 1));
-  Object.assign(f.find((q) => q.jenis === 'lampu'), { x: 2.3, z: 2.15 });
+  Object.assign(f.find((q) => q.jenis === 'lampu'), { x: 2.3, z: 2.15 }); Object.assign(f.find((q) => q.pilih === 'hias-buah'), { x: 2.3, z: 2.15 }); beriId(v2);
 }
 v2.perubahan = [
   { lantai: 1, x: 0.4, z: 7.95, w: 2.2, d: 0.8, teks: 'Jendela Kamar 2 dilebarkan dari 60 cm jadi 160 cm' },

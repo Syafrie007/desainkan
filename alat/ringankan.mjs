@@ -1,0 +1,4 @@
+// Meringankan model buatan sendiri: node alat/ringankan.mjs aset/model/kasur-dobel.glb 14000 ...
+import { statSync } from 'node:fs'; import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { simplify, weld, quantize, prune } from '@gltf-transform/functions'; import { MeshoptSimplifier } from 'meshoptimizer';
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), a = process.argv.slice(2); await MeshoptSimplifier.ready;
+for (let i = 0; i < a.length; i += 2) { const d = await io.read(a[i]); let t = 0; const h = () => { t = 0; for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) t += p.getIndices().getCount() / 3; return t; }; h(); await d.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: a[i + 1] / t, error: 0.0015 }), quantize(), prune()); await io.write(a[i], d); console.log(a[i], t, '→', h(), Math.round(statSync(a[i]).size / 1024) + ' KB'); }

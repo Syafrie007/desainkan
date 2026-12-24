@@ -1,0 +1,5 @@
+// Server berkas kecil untuk mencoba dist/: node alat/server.cjs [port]. Dipakai juga oleh tes.
+const http = require('http'), fs = require('fs'), path = require('path'), akar = path.join(__dirname, '../dist');
+const J = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', json: 'application/json', glb: 'model/gltf-binary' };
+exports.layani = (port = 0) => new Promise((ok) => { const s = http.createServer((q, r) => { const f = path.join(akar, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(akar) || !fs.existsSync(f)) { r.writeHead(q.url.includes('favicon') ? 204 : 404); return r.end(); } r.writeHead(200, { 'content-type': J[path.extname(f).slice(1)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(port, () => ok({ url: `http://localhost:${s.address().port}/`, tutup: () => s.close() })); });
+if (require.main === module) exports.layani(+process.argv[2] || 8080).then((s) => console.log(s.url));

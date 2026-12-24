@@ -24,7 +24,7 @@ export function denah(rumah, i, { jarum = [], beda = [], ukuran = true, bingkai 
   for (const r of L.ruang) o.push(kotak(r.x, r.z, r.w, r.d, 'dn-ruang dn-' + r.jenis));
   const t = rumah.tangga;
   if (t.dariLantai === i || t.dariLantai === i - 1) for (let k = 0; k < t.anak - 1; k++) { const d = (t.zBawah - t.zAtas) / (t.anak - 1); o.push(kotak(t.x, t.zAtas + d * k, t.w, d, 'dn-perabot')); }
-  for (const q of L.perabot) if (q.jenis !== 'lampu' && q.jenis !== 'lukisan') o.push(`<g class="dn-perabot" transform="translate(${q.x} ${q.z}) rotate(${-90 * q.putar})">${ikon(q.jenis, q.w, q.d)}</g>`);
+  for (const q of L.perabot) if (!['lampu', 'lukisan', 'layar', 'suara', 'hiasan'].includes(q.jenis)) o.push(`<g class="dn-perabot" transform="translate(${q.x} ${q.z}) rotate(${-90 * q.putar})">${ikon(q.jenis, q.w, q.d)}</g>`);
   for (const w of L.dinding) {
     const [x0, z0] = w.dari, [x1, z1] = w.ke, dt = z0 === z1, P = dt ? x1 - x0 : z1 - z0;
     const bl = (a, b, c, th = T) => { if (b - a > 0.01) o.push(dt ? kotak(x0 + a, z0 - th / 2, b - a, th, c) : kotak(x0 - th / 2, z0 + a, th, b - a, c)); };

@@ -1,6 +1,7 @@
 import { buatViewer } from './viewer.js';
 import { versiRumah } from './rumah-contoh.js';
 import { denah, maketBrief, periksa, volume, esc, m } from './gambar.js';
+import { KATALOG, golongan, pilihan as pilihanBarang } from './katalog.js';
 import tropis from './foto/tropis.jpg';
 import minimalis from './foto/minimalis.jpg';
 import industrial from './foto/industrial.jpg';
@@ -20,6 +21,11 @@ const rp = (n) => 'Rp' + n.toLocaleString('id-ID');
 const tgl = (t) => new Date(t).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
 const paket = (id) => PAKET.find((q) => q.id === id);
 const aktif = () => S.pesanan.find((q) => q.id === S.aktif) || S.pesanan[0];
+// barang yang diganti klien: { idBarang: idPilihan }, terpisah untuk rumah contoh dan tiap pesanan
+const tukarDari = (o) => (o ? (o.tukar ??= {}) : (S.tukar ??= {}));
+const cariBarang = (r, id) => { for (const [i, l] of r.lantai.entries()) { const q = l.perabot.find((e) => e.id === id); if (q) return { q, i, ruang: l.ruang.find((e) => q.x >= e.x && q.x <= e.x + e.w && q.z >= e.z && q.z <= e.z + e.d) }; } };
+const diganti = (r, t) => Object.entries(t || {}).map(([id, v]) => { const b = cariBarang(r, id); return b && { ...b, id, gol: KATALOG[golongan(b.q)], baru: pilihanBarang(b.q, v), lama: pilihanBarang(b.q) }; }).filter(Boolean);
+const galeri = (v, isi) => `<div class="galeri">${isi.map(([f, n]) => `<figure><img src="aset/foto/${v}-${f}.webp" alt="${n}" loading="lazy" width="1200" height="800"><figcaption>${n}</figcaption></figure>`).join('')}</div>`;
 let viewer = null, UI = {}, timPilih = null;
 
 const I = (d) => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -44,6 +50,7 @@ const LAYAR = {
       <li><div class="gbr alas">${maketBrief({ ...briefKosong(), lebar: 8, panjang: 13, lantai: 1, kebiasaan: ['Mobil'], tanpaUkuran: true })}</div><h3>Kamu bercerita</h3><p>Delapan pertanyaan bergambar, sekitar lima menit. Boleh berhenti dan lanjut besok.</p></li>
       <li><div class="gbr alas">${denah(versiRumah(1), 1, { ukuran: false })}</div><h3>Tim merancang</h3><p>Tim kami merancang dan memeriksa tiap ruang. Kemajuannya kelihatan seperti melacak paket.</p></li>
       <li><div class="gbr alas dekat">${denah(versiRumah(1), 1, { ukuran: false, jarum: aktifContoh(), bingkai: "-.3 5.5 4.9 3.7" })}<p>Jendelanya kekecilan, kamar jadi gelap</p></div><h3>Kamu tancapkan jarum</h3><p>Ada yang kurang pas? Ketuk bagiannya di rumah 3D, tulis maunya, kirim.</p></li></ol></section>
+    <section class="isi"><h2>Lihat hasilnya sampai ke perabot</h2><p>Setiap ruang dikirim sebagai foto dan ruang 3D. Sofa, TV, tanaman, sampai hiasan dinding bisa kamu ganti sendiri.</p>${galeri('v2', [['tamu', 'Ruang tamu'], ['keluarga', 'Ruang keluarga'], ['utama', 'Kamar utama'], ['dapur', 'Dapur dan ruang makan']])}</section>
     <section class="isi" id="paket"><h2>Harga jelas dari awal</h2><div class="paket">${PAKET.map((q) => `<article${q.saran ? ' class="saran"' : ''}><h3>${q.nama}</h3><p class="harga">${rp(q.harga)}</p><p class="syarat">${q.revisi} kali revisi, draf pertama ${q.hari} hari kerja</p><ul>${q.isi.map((t) => `<li>${IK.cek}${t}</li>`).join('')}</ul><button class="btn ${q.saran ? 'kuning' : 'tinta'}" data-a="pilih-paket" data-v="${q.id}">Pilih ${q.nama}</button></article>`).join('')}</div><p class="kecil">Harga contoh, belum final.</p></section>
     </main>` + kakiHal;
     viewer = buatViewer($('#maket'), { rumah: versiRumah(2), geser: innerWidth > 820 ? 0.4 : 0, gulir: true });
@@ -95,9 +102,9 @@ const LAYAR = {
     const r = versiRumah(o.versi), q = o.brief.paket;
     app.innerHTML = kepala('pesanan') + `<main><section class="hero alas"><div class="hero-teks"><h1>Rumah ${esc(o.brief.nama)}</h1><p>Tunjukkan ke keluarga dan tukang. Semua bisa dibuka tanpa memasang aplikasi.</p>
       <div class="baris"><a class="btn kuning" href="#jelajah">Masuk ke rumah 3D</a><button class="btn garis" data-a="salin">Salin link rumah</button></div></div><div class="hero-maket" id="maket" role="img" aria-label="Maket 3D rumah, bisa diputar"></div></section>
-      <div class="isi hasil"><h2>Denah</h2><div class="sanding">${r.lantai.map((l, i) => `<figure><figcaption>${l.nama}</figcaption>${denah(r, i)}</figure>`).join('')}</div>
+      <div class="isi hasil"><h2>Foto ruangan</h2>${diganti(r, o.tukar).length ? '<p>Foto memakai barang bawaan draf. Barang pilihanmu tampil di rumah 3D.</p>' : ''}${galeri('v' + o.versi, FOTO_RUANG)}<h2>Denah</h2><div class="sanding">${r.lantai.map((l, i) => `<figure><figcaption>${l.nama}</figcaption>${denah(r, i)}</figure>`).join('')}</div>
       <h2>Volume pekerjaan</h2><p>Dihitung dari model 3D. ${q === 'konsep' ? 'Rencana biaya tidak termasuk paket Konsep 3D.' : 'Tim memakai angka ini untuk menyusun RAB.'}</p><dl class="vol">${volume(r).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div></main>` + kakiHal;
-    viewer = buatViewer($('#maket'), { rumah: r, geser: innerWidth > 820 ? 0.4 : 0, gulir: true });
+    viewer = buatViewer($('#maket'), { rumah: r, tukar: tukarDari(o), geser: innerWidth > 820 ? 0.4 : 0, gulir: true });
   },
 
   tim() {
@@ -143,6 +150,8 @@ const ukIso = () => (innerWidth > 820 ? { lebarSvg: 620, tinggi: 520 } : { lebar
 const sampingBrief = () => (S.langkah === 3 && S.brief.gaya ? `<img src="${FOTO[S.brief.gaya]}" alt="Rumah gaya ${GAYA.find((g) => g[0] === S.brief.gaya)[1]}">` : maketBrief(S.brief, ukIso()));
 const gambarIso = () => { simpan(); const e = document.getElementById('iso'); if (e) e.innerHTML = sampingBrief(); };
 
+const FOTO_RUANG = [['luar', 'Tampak depan'], ['tamu', 'Ruang tamu'], ['tv', 'Ruang TV'], ['dapur', 'Dapur dan ruang makan'], ['usaha', 'Ruang usaha'], ['keluarga', 'Ruang keluarga'], ['utama', 'Kamar utama'], ['kamar3', 'Kamar 3'], ['kamar2', 'Kamar 2'], ['km2', 'Kamar mandi']];
+
 // ---------- layar 3D ----------
 function layar3D(o, bebas) {
   if (!bebas && !o.versi) return pergi('pesanan');
@@ -150,13 +159,14 @@ function layar3D(o, bebas) {
   const versi = bebas ? (sewaktu.status === 4 ? sewaktu.versi : 2) : (UI.versi = Math.min(UI.versi || o.versi, o.versi));
   const r = versiRumah(versi), bisa = !bebas && o.status === 2 && versi === o.versi;
   const cat = () => (bebas ? [] : o.catatan.filter((c) => c.versi === versi));
-  UI = { ...UI, tandai: false, baru: null };
+  const tukar = tukarDari(bebas ? null : o), bolehTukar = bebas || bisa;
+  UI = { ...UI, tandai: false, baru: null, barang: null };
   app.innerHTML = `<div class="d3"><header><a class="bulat" href="#${bebas ? (sewaktu.status === 4 ? 'hasil' : 'beranda') : 'pesanan'}" aria-label="Kembali">${IK.balik}</a><h1>${bebas ? 'Rumah contoh' : `Draf ${versi}`}</h1>${!bebas && o.versi > 1 ? `<div class="segmen kcl" role="group" aria-label="Versi">${Array.from({ length: o.versi }, (_, i) => `<button data-a="versi" data-v="${i + 1}" aria-pressed="${versi === i + 1}">Draf ${i + 1}</button>`).join('')}</div>` : ''}</header>
     <div class="panggung alas" id="p3"><div id="jarum"></div><div class="lift" role="group" aria-label="Bagian rumah">${[['utuh', 'Utuh', 'Rumah utuh'], ...r.lantai.map((l, i) => [i, 'Lt ' + (i + 1), l.nama]).reverse()].map(([v, n, a]) => `<button data-a="lantai" data-v="${v}" aria-label="${a}">${n}</button>`).join('')}</div><p class="petunjuk" id="petunjuk"></p></div>
     <div class="kendali"><div class="segmen" role="group" aria-label="Cara melihat">${[['maket', 'Maket'], ['atas', 'Dari atas'], ['masuk', 'Masuk']].map(([v, n]) => `<button data-a="mode" data-v="${v}">${n}</button>`).join('')}</div>
       <div class="ruangan" id="ruangan"></div></div>
-    ${bebas ? `<aside class="catatan bebas"><div class="daftar">${r.lantai.map((l, i) => `<h2>${l.nama}</h2>${l.ruang.map((q) => `<button class="ruang-b" data-a="masuki" data-l="${i}" data-v="${q.id}"><span>${esc(q.nama)}</span><span>${m(q.w)} × ${m(q.d)} m</span></button>`).join('')}`).reverse().join('')}</div><div class="aksi"><a class="btn kuning" href="#brief">Ceritakan rumahmu</a></div></aside>` : `<aside class="catatan" id="catatan"></aside>`}</div>`;
-  let jm = [];
+    ${bebas ? `<aside class="catatan bebas" id="catatan"><div class="daftar">${r.lantai.map((l, i) => `<h2>${l.nama}</h2>${l.ruang.map((q) => `<button class="ruang-b" data-a="masuki" data-l="${i}" data-v="${q.id}"><span>${esc(q.nama)}</span><span>${m(q.w)} × ${m(q.d)} m</span></button>`).join('')}`).reverse().join('')}</div><div class="aksi"><a class="btn kuning" href="#brief">Ceritakan rumahmu</a></div></aside>` : `<aside class="catatan" id="catatan"></aside>`}</div>`;
+  let jm = []; const isiBebas = bebas ? $('#catatan').innerHTML : '';
   const taruh = (pos) => { for (const p of pos) { const e = document.getElementById('j-' + p.id); if (e) { e.style.transform = `translate(${p.x}px,${p.y}px)`; e.hidden = !p.tampak; } } };
   const segar = () => {
     if (!viewer) return;
@@ -164,24 +174,30 @@ function layar3D(o, bebas) {
     app.querySelectorAll('[data-a=lantai]').forEach((b) => b.setAttribute('aria-pressed', String(k.lantai) === b.dataset.v));
     app.querySelectorAll('[data-a=mode]').forEach((b) => b.setAttribute('aria-pressed', k.mode === b.dataset.v));
     $('#ruangan').innerHTML = k.mode === 'masuk' ? r.lantai[k.lantai].ruang.map((q) => `<button data-a="ruang" data-v="${q.id}" aria-pressed="${q.id === k.ruang}">${esc(q.nama)}</button>`).join('') : '';
-    $('#petunjuk').textContent = UI.tandai ? 'Ketuk bagian yang mau diubah' : k.mode === 'masuk' ? 'Geser untuk menengok' : '';
+    $('#petunjuk').textContent = UI.tandai ? 'Ketuk bagian yang mau diubah' : UI.barang ? '' : k.mode === 'masuk' ? (bolehTukar ? 'Geser untuk menengok, ketuk barang untuk ganti' : 'Geser untuk menengok') : bolehTukar && k.lantai !== 'utuh' ? 'Ketuk barang untuk menggantinya' : '';
     $('.d3').classList.toggle('menandai', !!UI.tandai);
     jm = [...cat(), ...(UI.baru ? [UI.baru] : [])];
     $('#jarum').innerHTML = jm.map((c) => `<button class="jarum ${c.status}" id="j-${c.id}" data-a="lihat" data-v="${c.id}" hidden aria-label="Catatan ${c.no}, ${esc(c.ruang)}"><span>${c.no}</span></button>`).join('');
     viewer.jarum(jm, taruh);
-    if (bebas) return;
+    const C0 = $('#catatan'), brg = UI.barang && cariBarang(r, UI.barang); viewer.sorot(brg ? UI.barang : null); C0.classList.toggle('memilih', !!brg);
+    if (brg) {
+      const g = KATALOG[golongan(brg.q)], kini = pilihanBarang(brg.q, tukar[UI.barang]), asli = pilihanBarang(brg.q);
+      C0.innerHTML = `<div class="judul-b"><div><h2>${g.n}</h2><p class="kecil">${brg.ruang ? esc(brg.ruang.nama) : 'Bagian luar'}</p></div><button class="bulat" data-a="tutup-barang" aria-label="Tutup pilihan barang">${IK.tutup}</button></div><div class="rak" role="group" aria-label="Pilihan ${g.n.toLowerCase()}">${g.isi.map((e) => `<button data-a="pilih-barang" data-v="${e.id}" aria-pressed="${e === kini}">${e.id === 'kosong' ? `<i>${IK.tutup}</i>` : `<img src="aset/katalog/${e.id}.webp" alt="" width="200" height="160" loading="lazy">`}<span>${e.n}</span></button>`).join('')}</div>${kini !== asli ? '<button class="btn polos" data-a="barang-asli">Kembalikan ke semula</button>' : ''}`;
+      return;
+    }
+    if (bebas) { if (!$('.daftar')) C0.innerHTML = isiBebas; return; }
     const baru = cat().filter((c) => c.status === 'konsep'), C = $('#catatan');
     if (UI.baru) {
       C.innerHTML = `<form id="f-catat"><label class="kolom" for="isi-catat">Apa yang mau diubah di ${esc(UI.baru.ruang)}?<textarea id="isi-catat" rows="3" placeholder="Misalnya: jendelanya kurang besar">${esc(UI.baru.teks)}</textarea></label><div class="baris"><button class="btn kuning">Simpan catatan</button><button type="button" class="btn polos" data-a="batal-catat">Batal</button></div></form>`;
       $('#isi-catat').focus({ preventScroll: true });
-    } else C.innerHTML = `<div class="daftar">${cat().length ? cat().map((c) => `<div class="butir${UI.sorot === c.id ? ' sorot' : ''}"><button class="ke" data-a="lihat" data-v="${c.id}"><i class="no ${c.status}">${c.no}</i><span><b>${esc(c.ruang)}</b>${esc(c.teks)}${c.balasan ? `<small>Tim: ${esc(c.balasan)}</small>` : ''}</span></button>${c.status === 'konsep' ? `<button class="bulat" data-a="hapus-catat" data-v="${c.id}" aria-label="Hapus catatan ${c.no}">${IK.tutup}</button>` : ''}</div>`).join('') : `<p>${bisa ? 'Ada yang kurang pas? Tancapkan jarum di situ.' : 'Tidak ada catatan di draf ini.'}</p>`}</div>
+    } else C.innerHTML = `<div class="daftar">${cat().length ? cat().map((c) => `<div class="butir${UI.sorot === c.id ? ' sorot' : ''}"><button class="ke" data-a="lihat" data-v="${c.id}"><i class="no ${c.status}">${c.no}</i><span><b>${esc(c.ruang)}</b>${esc(c.teks)}${c.balasan ? `<small>Tim: ${esc(c.balasan)}</small>` : ''}</span></button>${c.status === 'konsep' ? `<button class="bulat" data-a="hapus-catat" data-v="${c.id}" aria-label="Hapus catatan ${c.no}">${IK.tutup}</button>` : ''}</div>`).join('') : `<p>${bisa ? 'Ada yang kurang pas? Tancapkan jarum di situ. Perabot bisa langsung kamu ganti dengan mengetuknya.' : 'Tidak ada catatan di draf ini.'}</p>`}</div>
       ${bisa ? `<div class="aksi"><button class="btn ${UI.tandai || baru.length ? 'polos' : 'kuning'}" data-a="tandai">${UI.tandai ? 'Batal menandai' : IK.jarum + 'Tancapkan jarum'}</button>${baru.length ? `<button class="btn kuning" data-a="kirim-revisi">Kirim ${baru.length} catatan</button>` : '<button class="btn polos" data-a="setuju">Setujui desain</button>'}</div>` : `<p class="kecil">${selesai ? 'Desain ini sudah disetujui.' : versi < o.versi ? 'Ini draf lama. Catatan baru ditulis di draf terbaru.' : 'Catatan sudah di tangan tim. Kamu bisa menandai lagi di draf berikutnya.'}</p>`}`;
   };
   viewer = buatViewer($('#p3'), {
-    rumah: r,
-    onKetuk: (h) => { if (!UI.tandai) return; UI.tandai = false; UI.baru = { id: 'c' + Date.now(), no: Math.max(0, ...cat().map((c) => c.no)) + 1, versi, ...h, teks: '', status: 'konsep' }; segar(); },
+    rumah: r, tukar,
+    onKetuk: (h) => { if (!UI.tandai) { const ada = bolehTukar && !UI.baru && h.barang; if (ada || UI.barang) { UI.barang = ada ? h.barang : null; segar(); $('.rak [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } return; } UI.tandai = false; UI.baru = { id: 'c' + Date.now(), no: Math.max(0, ...cat().map((c) => c.no)) + 1, versi, ...h, teks: '', status: 'konsep' }; segar(); },
   });
-  UI.segar = segar; UI.cat = cat; UI.o = o; segar();
+  UI.segar = segar; UI.tukar = tukar; UI.r = r; UI.cat = cat; UI.o = o; segar();
 }
 
 // ---------- sisi tim ----------
@@ -191,6 +207,7 @@ function rinci(o) {
   return `<button class="kembali" data-a="tutup-rinci">${IK.balik}Antrean</button><div class="atas"><div><h2>${esc(o.brief.nama)}</h2><p>${o.id}, ${esc(o.brief.wa)}. ${o.status === 4 ? 'Selesai.' : `Tenggat ${tgl(o.tenggat)}.`}</p></div>${aksi ? `<button class="btn kuning" data-a="${aksi[0]}" data-v="${o.id}"${sisa ? ' disabled' : ''}>${aksi[1]}</button>` : ''}</div>
   ${sisa ? `<p class="kecil">Selesaikan ${sisa} catatan dulu sebelum mengirim draf berikutnya.</p>` : ''}
   ${o.status === 3 ? `<h3>Catatan revisi draf ${o.versi}</h3><div class="revisi"><div>${c.map((q) => `<div class="tugas"><label><input type="checkbox" id="t-${q.id}" data-c="beres" data-o="${o.id}" data-v="${q.id}"${q.status === 'selesai' ? ' checked' : ''}><i class="no ${q.status}">${q.no}</i><span><b>${esc(q.ruang)}, ${r.lantai[q.lantai].nama.toLowerCase()}</b>${esc(q.teks)}</span></label><input class="balas" id="b-${q.id}" data-c="balas" data-o="${o.id}" data-v="${q.id}" placeholder="Balasan untuk klien" aria-label="Balasan catatan ${q.no}" value="${esc(q.balasan || '')}"></div>`).join('')}</div><div class="peta">${r.lantai.map((_, i) => i).filter((i) => c.some((q) => q.lantai === i)).map((i) => denah(r, i, { jarum: c, ukuran: false })).join('')}</div></div>` : ''}
+  ${r && diganti(r, o.tukar).length ? `<h3>Barang pilihan klien</h3><ul class="tukar">${diganti(r, o.tukar).map((b) => `<li><b>${b.gol.n}, ${esc(b.ruang?.nama || 'luar').toLowerCase()} ${r.lantai[b.i].nama.toLowerCase()}</b><span>${b.lama.n} diganti ${b.baru.n.toLowerCase()}</span></li>`).join('')}</ul>` : ''}
   <div class="dua"><div><h3>Brief</h3>${ringkas(o.brief)}</div><div><h3>${r ? 'Pemeriksaan draf ' + o.versi : 'Tanah dan bentuk'}</h3>${r ? `<ul class="periksa">${periksa(r).map((h) => `<li class="${h.ok ? 'ok' : 'awas'}">${h.ok ? IK.cek : IK.tutup}<span>${esc(h.teks)}</span></li>`).join('')}</ul>` : `<div class="alas iso-tim">${maketBrief(o.brief)}</div>`}</div></div>
   ${o.contoh || o.versi || o.status > 1 ? '' : '<p class="kecil">Di prototipe ini draf yang terkirim memakai rumah contoh.</p>'}`;
 }
@@ -212,12 +229,15 @@ const A = {
   },
   tambah(v, el) { ubahAngka(el.dataset.k, (S.brief[el.dataset.k] || 0) + +v); },
   'buang-foto'(v) { S.brief.foto.splice(+v, 1); simpan(); buka(); },
-  lantai(v) { viewer.atur({ lantai: v === 'utuh' ? v : +v, ruang: null, ...(v === 'utuh' && viewer.keadaan.mode === 'masuk' ? { mode: 'maket' } : {}) }); UI.segar(); },
+  lantai(v) { UI.barang = null; viewer.atur({ lantai: v === 'utuh' ? v : +v, ruang: null, ...(v === 'utuh' && viewer.keadaan.mode === 'masuk' ? { mode: 'maket' } : {}) }); UI.segar(); },
   mode(v) { viewer.atur({ mode: v, ...(v === 'atas' && viewer.keadaan.lantai === 'utuh' ? { lantai: versiRumah(1).lantai.length - 1 } : {}) }); UI.segar(); },
-  ruang(v) { viewer.atur({ mode: 'masuk', ruang: v }); UI.segar(); $(`[data-a=ruang][data-v="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); },
+  ruang(v) { UI.barang = null; viewer.atur({ mode: 'masuk', ruang: v }); UI.segar(); $(`[data-a=ruang][data-v="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); },
   masuki(v, el) { viewer.atur({ mode: 'masuk', lantai: +el.dataset.l, ruang: v }); UI.segar(); $(`#ruangan [data-v="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); },
   versi(v) { UI.versi = +v; buka(); },
-  tandai() { UI.tandai = !UI.tandai; UI.sorot = null; if (UI.tandai && viewer.keadaan.lantai === 'utuh') viewer.atur({ lantai: versiRumah(1).lantai.length - 1 }); UI.segar(); },
+  'pilih-barang'(v) { const q = cariBarang(UI.r, UI.barang).q; if (pilihanBarang(q).id === v) delete UI.tukar[UI.barang]; else UI.tukar[UI.barang] = v; simpan(); viewer.ganti(UI.barang); const g = $('.rak')?.scrollLeft; UI.segar(); const k = $('.rak'); if (k) { k.scrollLeft = g; k.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } },
+  'barang-asli'() { delete UI.tukar[UI.barang]; simpan(); viewer.ganti(UI.barang); UI.segar(); },
+  'tutup-barang'() { UI.barang = null; UI.segar(); },
+  tandai() { UI.barang = null; UI.tandai = !UI.tandai; UI.sorot = null; if (UI.tandai && viewer.keadaan.lantai === 'utuh') viewer.atur({ lantai: versiRumah(1).lantai.length - 1 }); UI.segar(); },
   'batal-catat'() { UI.baru = null; UI.segar(); },
   'hapus-catat'(v) { UI.o.catatan = UI.o.catatan.filter((c) => c.id !== v); UI.o.catatan.filter((c) => c.status === 'konsep').forEach((c) => { c.no = UI.o.catatan.filter((x) => x.versi === c.versi).indexOf(c) + 1; }); simpan(); UI.segar(); },
   lihat(v) { const c = UI.cat().find((q) => q.id === v); if (!c) return; UI.sorot = v; if (viewer.keadaan.lantai !== c.lantai || viewer.keadaan.mode === 'masuk') viewer.atur({ lantai: c.lantai, mode: 'maket' }); UI.segar(); $('.sorot')?.scrollIntoView({ block: 'nearest' }); },

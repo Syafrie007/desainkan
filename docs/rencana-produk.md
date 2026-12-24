@@ -9,14 +9,15 @@ Jasa desain konsep rumah untuk orang awam. Klien bercerita, tim merancang, hasil
 | Klien | Beranda | Maket 3D, cara kerja, paket dan harga |
 | Klien | Brief | 8 langkah, maket kecil ikut berubah, tersimpan otomatis |
 | Klien | Pesanan | Status ala lacak paket, sisa revisi, perkiraan tanggal |
-| Klien | Draf 3D | Rumah utuh, per lantai, dari atas, masuk ruangan, jarum revisi |
+| Klien | Draf 3D | Rumah utuh, per lantai, dari atas, masuk ruangan, jarum revisi, ganti barang dari katalog |
 | Klien | Banding | Denah draf 1 dan 2 berdampingan, bagian yang berubah ditandai |
-| Klien | Hasil | Rumah 3D, denah berukuran, volume pekerjaan |
+| Klien | Hasil | Foto render tiap ruang, rumah 3D, denah berukuran, volume pekerjaan |
 | Tim | Antrean dan rincian | Tenggat, brief, catatan per titik, balasan, pemeriksaan otomatis, kirim draf |
 
 ## Keputusan teknis
 
 - **Rumah disimpan sebagai data**, bukan kode (`src/rumah-contoh.js`). Viewer 3D, denah, pemeriksaan, dan volume semuanya dihitung dari data yang sama, jadi revisi cukup mengubah data.
+- **Cahaya dipisah dari barang.** Cahaya bangunan dihitung sekali di Blender dan disimpan; perabot, tanaman, dan hiasan disinari terpisah. Klien bisa mengganti barang seketika tanpa render ulang, dan pilihannya terlihat di sisi tim.
 - Jarum menyimpan titik x, y, z, lantai, dan nama ruang, sehingga tim langsung tahu lokasinya.
 - Tim tidak bisa mengirim draf berikutnya sebelum semua catatan dicentang.
 
