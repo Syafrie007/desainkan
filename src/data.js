@@ -6,7 +6,7 @@ export const PAKET = [
 ];
 export const TAHAP = ['Brief diterima', 'Sedang dikerjakan', 'Draf siap dilihat', 'Sedang direvisi', 'Selesai'];
 export const KEBIASAAN = ['Mushola', 'Usaha di rumah', 'Motor', 'Mobil', 'Orang tua tinggal bersama', 'Kerja dari rumah', 'Sering kumpul keluarga', 'Tempat jemur', 'Dapur kotor', 'Hewan peliharaan'];
-export const GAYA = [['tropis', 'Tropis', 'Atap miring, teduh, banyak kayu'], ['minimalis', 'Minimalis', 'Garis lurus, polos, atap datar'], ['industrial', 'Industrial', 'Bata, besi hitam, atap pelana'], ['klasik', 'Jawa klasik', 'Atap joglo, warna hangat']];
+export const GAYA = [['tropis', 'Tropis', 'Kayu, batu alam, atap miring yang teduh'], ['minimalis', 'Minimalis', 'Garis lurus, warna polos, atap datar'], ['industrial', 'Industrial', 'Bata ekspos, beton, besi hitam'], ['klasik', 'Jawa klasik', 'Atap joglo genteng merah, kusen kayu']];
 export const BUDGET = ['Di bawah Rp200 juta', 'Rp200–400 juta', 'Rp400–700 juta', 'Rp700 juta–1 miliar', 'Di atas Rp1 miliar', 'Belum tahu'];
 export const briefKosong = () => ({ lebar: 8, panjang: 12, posisi: 'Diapit rumah lain', lantai: 1, kamar: 3, mandi: 2, kebiasaan: [], cerita: '', gaya: '', foto: [], budget: '', paket: 'rab', nama: '', wa: '' });
 

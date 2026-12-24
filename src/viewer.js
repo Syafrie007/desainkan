@@ -1,231 +1,327 @@
 // Viewer three.js umum: menerima data rumah, tidak tahu apa-apa soal klien atau pesanan.
+// Saat digerakkan: satu gambar cepat. Saat diam: puluhan contoh arah cahaya dirata-rata,
+// sehingga bayangan lembut dan sudut ruangan gelap secara wajar.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { B, memudar, SERAT } from './bahan.js';
+import { PERABOT } from './perabot.js';
 
-const WARNA = { tidur: 0xe9d3ae, kumpul: 0xdfc39a, basah: 0xc3d6de, mandi: 0xa9c8d6, usaha: 0xf0cfc4, garasi: 0xc9cbcc, ibadah: 0xc5d9b9, luar: 0xd6cfc2 };
-const mat = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, ...o });
+const LANTAI = { tidur: 'parket', kumpul: 'ubin', basah: 'ubin', mandi: 'batuTulis', usaha: 'ubin', garasi: 'beton', ibadah: 'parket', luar: 'dek' };
 const POTONG = 1.25; // tinggi dinding saat melihat satu lantai dari luar
+const dadu = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 export function ruangDi(rumah, lantai, x, z) {
   return rumah.lantai[lantai].ruang.find((r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d);
 }
 
-export function buatViewer(wadah, { rumah, putar = false, onKetuk = null, gulir = false }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const kanvas = renderer.domElement;
-  wadah.append(kanvas);
-  const scene = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
-  const M = {
-    kartu: mat(0xfbfaf6), potong: mat(0x2b3a5c), kaca: mat(0x9cc7ea, { transparent: true, opacity: 0.42, roughness: 0.2 }),
-    pintu: mat(0xb98352), kayu: mat(0xcda06c), gelap: mat(0x3a4152), kain: mat(0x6e8fc4), putih: mat(0xffffff),
-    atap: mat(0xc65b3a), daun: mat(0x5c9a55), alas: mat(0xe4ddcc), rumput: mat(0x9dbf83), paving: mat(0xcfc8b9), bata: mat(0xdab79a), karpet: mat(0xe8b7a4), sajadah: mat(0x3f8f7b), logam: mat(0xaeb6bf),
-  };
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xc2cbe0, 1.55), dalam = new THREE.AmbientLight(0xfff1dd, 0);
-  scene.add(hemi, dalam); const langit = new THREE.Color(0xcfe4f7);
-  const sun = new THREE.DirectionalLight(0xfff0d6, 2.05);
-  sun.position.set(13, 20, 17); sun.target.position.set(4, 0, 4);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 });
-  scene.add(sun, sun.target);
-
-  const balok = (g, m, x, y, z, w, h, d, bulat = 0) => {
-    const jari = Math.min(bulat, w / 2.1, h / 2.1, d / 2.1);
-    const o = new THREE.Mesh(jari > 0.01 ? new RoundedBoxGeometry(w, h, d, 3, jari) : new THREE.BoxGeometry(w, h, d), m);
-    o.position.set(x + w / 2, y + h / 2, z + d / 2);
-    o.castShadow = m !== M.kaca; o.receiveShadow = true; g.add(o); return o;
-  };
-
-  const dedaunan = (g, x, y, z, r) => {
-    for (const [a, b, c, s] of [[0, 0, 0, 1], [0.45, -0.25, 0.3, 0.7], [-0.45, -0.2, -0.15, 0.72], [0.1, 0.5, -0.2, 0.68]]) {
-      const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 2), M.daun);
-      o.position.set(x + a * r, y + b * r, z + c * r); o.castShadow = o.receiveShadow = true; g.add(o);
+// Mengumpulkan bentuk per bahan lalu menggabungnya, supaya HP cukup menggambar sedikit objek.
+class Kumpulan {
+  constructor(alias) { this.isi = new Map(); this.alias = alias || {}; this.daunan = { p: [], n: [], c: [] }; }
+  tambah(nama, geo, M, serat) {
+    nama = this.alias[nama] || nama;
+    if (geo.index) geo = geo.toNonIndexed();
+    if (serat !== false) uvMeter(geo, SERAT.has(nama));
+    if (M) geo.applyMatrix4(M);
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    if (!this.isi.has(nama)) this.isi.set(nama, []);
+    this.isi.get(nama).push(geo);
+  }
+  balok(nama, x, y, z, w, h, d, r = 0, M) {
+    if (w < 1e-3 || h < 1e-4 || d < 1e-3) return;
+    const j = Math.min(r, w / 2.05, h / 2.05, d / 2.05), g = j > 0.004 ? new RoundedBoxGeometry(w, h, d, j > 0.03 ? 3 : 2, j) : new THREE.BoxGeometry(w, h, d);
+    g.translate(x + w / 2, y + h / 2, z + d / 2); this.tambah(nama, g, M);
+  }
+  silinder(nama, x, y, z, a, b, h, M) { const g = new THREE.CylinderGeometry(a, b, h, a > 0.1 ? 28 : 12); g.translate(x, y + h / 2, z); this.tambah(nama, g, M); }
+  batang(nama, p, q, a, b) { const v = new THREE.Vector3().subVectors(q, p), g = new THREE.CylinderGeometry(b, a, v.length(), 8); g.applyMatrix4(new THREE.Matrix4().compose(p.clone().addScaledVector(v, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()), new THREE.Vector3(1, 1, 1))); this.tambah(nama, g); }
+  jadi(induk, bayang = true) {
+    for (const [nama, gs] of this.isi) {
+      const m = new THREE.Mesh(gs.length > 1 ? mergeGeometries(gs) : gs[0], typeof nama === 'string' ? B(nama) : nama);
+      m.castShadow = bayang && !['kaca', 'lampu', 'tirai'].includes(nama); m.receiveShadow = nama !== 'kaca'; if (nama === 'kaca') m.renderOrder = 2; induk.add(m);
     }
-  };
+    const D = this.daunan;
+    if (D.p.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(D.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(D.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(D.c, 3));
+      const mt = B('daun'); mt.vertexColors = true; const m = new THREE.Mesh(g, mt); m.castShadow = m.receiveShadow = true; induk.add(m);
+    }
+  }
+}
+function uvMeter(g, serat) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  g.computeBoundingBox(); const b = g.boundingBox, L = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z], o = serat ? [(b.min.x * 3.7 + b.min.y * 1.3) % 1, (b.min.z * 5.1 + b.min.y * 2.7) % 1] : [0, 0];
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.abs(n.getX(i)), c = Math.abs(n.getY(i)), d = Math.abs(n.getZ(i)); let s, t;
+    if (a >= c && a >= d) [s, t] = [2, 1]; else if (c >= d) [s, t] = [0, 2]; else [s, t] = [0, 1];
+    if (serat && L[t] > L[s]) [s, t] = [t, s];
+    const q = [p.getX(i), p.getY(i), p.getZ(i)]; uv[i * 2] = q[s] + o[0]; uv[i * 2 + 1] = q[t] + o[1];
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
 
-  function dinding(g, def, T, H, cut, dasar = 0) {
-    const [x0, z0] = def.dari, [x1, z1] = def.ke, datar = z0 === z1, L = datar ? x1 - x0 : z1 - z0;
-    const bl = (m, a, b, lo, hi, t = T) => {
-      if (lo === 0 && m === M.kartu) lo = dasar;
-      if (m === M.kartu) { a -= 0.003; b += 0.003; }
-      hi = Math.min(hi, H); if (hi - lo < 0.01 || b - a < 0.01) return;
-      datar ? balok(g, m, x0 + a, lo, z0 - t / 2, b - a, hi - lo, t) : balok(g, m, x0 - t / 2, lo, z0 + a, t, hi - lo, b - a);
-      if (cut && m === M.kartu && hi === H) datar ? balok(g, M.potong, x0 + a, H, z0 - t / 2, b - a, 0.015, t) : balok(g, M.potong, x0 - t / 2, H, z0 + a, t, 0.015, b - a);
+// ---------- tanaman: setiap daun bentuk sungguhan ----------
+const HIJAU = [[0.20, 0.33, 0.11], [0.29, 0.43, 0.15], [0.38, 0.52, 0.2], [0.24, 0.39, 0.17]];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function daun(D, p, arah, panjang, lebar, warna, normal, lengkung = 0.15) {
+  const a = arah.clone().normalize(), s = V(a.z + 0.01, 0, -a.x).normalize(), k = new THREE.Vector3().crossVectors(s, a);
+  const t = (l, w, o) => p.clone().addScaledVector(a, l * panjang).addScaledVector(s, w * panjang).addScaledVector(k, o * panjang);
+  const P = [t(0, 0, 0), t(0.45, -lebar, 0.05), t(0.5, 0, -0.03), t(0.45, lebar, 0.05), t(1, 0, -lengkung)];
+  for (const [i, j, l] of [[0, 1, 2], [0, 2, 3], [1, 4, 2], [2, 4, 3]]) for (const q of [i, j, l]) { D.p.push(P[q].x, P[q].y, P[q].z); D.n.push(normal.x, normal.y, normal.z); const g = q === 2 ? 0.86 : 1; D.c.push(warna[0] * g, warna[1] * g, warna[2] * g); }
+}
+const TANAM = {
+  gerombol(K, c, r, n, ukur, R, tua = 1) {
+    for (let i = 0; i < n; i++) {
+      const u = R() * 2 - 1, f = R() * 6.283, q = Math.sqrt(1 - u * u), o = V(q * Math.cos(f), u, q * Math.sin(f)), l = r * (0.55 + 0.45 * Math.sqrt(R()));
+      const h = HIJAU[(R() * 4) | 0], k = (0.62 + 0.5 * R()) * (0.72 + 0.28 * (l / r)) * tua;
+      daun(K.daunan, c.clone().addScaledVector(o, l), V(o.x + (R() - 0.5) * 1.3, o.y * 0.4 + (R() - 0.65), o.z + (R() - 0.5) * 1.3), ukur * (0.7 + R() * 0.6), 0.24, h.map((e) => e * k), V(o.x, o.y + 0.55, o.z).normalize());
+    }
+  },
+  pohon(K, x, y, z, r, R) {
+    const h = r * 2.1, p0 = V(x, y, z), p1 = V(x + (R() - 0.5) * 0.25, y + h * 0.5, z + (R() - 0.5) * 0.25); K.batang('batang', p0, p1, r * 0.085, r * 0.06);
+    for (let i = 0; i < 7; i++) { const a = i * 2.4 + R(), t = i ? 0.62 : 0, q = V(x + Math.cos(a) * r * t, y + h * (0.88 + R() * 0.42) + (i ? 0 : r * 0.35), z + Math.sin(a) * r * t); K.batang('batang', p1, q, r * 0.045, r * 0.015); TANAM.gerombol(K, q, r * (0.42 + R() * 0.12), 210, 0.17, R); }
+  },
+  semak(K, x, y, z, r, R) { TANAM.gerombol(K, V(x, y + r * 0.55, z), r, 230, r * 0.36, R, 0.95); },
+  lidah(K, x, y, z, r, R) { for (let i = 0; i < 16; i++) { const a = R() * 6.283, d = R() * r * 0.28, g = 0.7 + R() * 0.5; daun(K.daunan, V(x + Math.cos(a) * d, y, z + Math.sin(a) * d), V(Math.cos(a) * 0.22, 1, Math.sin(a) * 0.22), r * (1 + R() * 0.7), 0.055, [0.27 * g, 0.4 * g, 0.2 * g], V(Math.cos(a), 0.7, Math.sin(a)).normalize(), 0); } },
+  lebar(K, x, y, z, r, R) { for (let i = 0; i < 17; i++) { const a = i * 2.4, t = 0.35 + (i / 17) * 0.95, e = V(x + Math.cos(a) * r * 0.42 * (1.25 - t * 0.6), y + r * t * 1.05, z + Math.sin(a) * r * 0.42 * (1.25 - t * 0.6)); K.batang('daunTangkai', V(x, y, z), e, 0.008, 0.005); const g = 0.7 + R() * 0.45; daun(K.daunan, e, V(Math.cos(a), 0.35 - R() * 0.4, Math.sin(a)), r * 0.52, 0.31, HIJAU[i % 4].map((c) => c * g), V(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize(), 0.22); } },
+  palem(K, x, y, z, r, R) {
+    const h = r * 1.5, u = V(x + 0.12, y + h, z); K.batang('batang', V(x, y, z), u, 0.075, 0.05);
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.399, n = 0.35 + R() * 0.75, dx = Math.cos(a), dz = Math.sin(a); let q0 = u;
+      for (let k = 1; k <= 15; k++) { const t = k / 15, q = V(u.x + dx * r * t * 1.15, u.y + r * (n * t - 1.05 * t * t), u.z + dz * r * t * 1.15); if (k % 3 === 0) { K.batang('daunTangkai', q0, q, 0.012, 0.009); q0 = q; } for (const s of [-1, 1]) { const g = 0.75 + R() * 0.45; daun(K.daunan, q, V(-dz * s + dx * 0.75, -0.25, dx * s + dz * 0.75), r * 0.42 * Math.sin(0.35 + t * 2.5), 0.05, [0.28 * g, 0.44 * g, 0.16 * g], V(dx * 0.3, 1, dz * 0.3).normalize(), 0.3); } }
+    }
+  },
+  rumput(K, q, y, R) { const n = Math.round(q.w * q.d * 330); for (let i = 0; i < n; i++) { const g = 0.75 + R() * 0.55, a = R() * 6.283, h = 0.035 + R() * 0.045; daun(K.daunan, V(q.x + R() * q.w, y, q.z + R() * q.d), V(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5), h, 0.09, [0.33 * g, 0.41 * g, 0.17 * g], V(0, 1, 0), 0.1); } },
+};
+
+// ---------- keluaran warna ----------
+const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const adukan = () => new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, t: { value: 1 } }, vertexShader: VS, fragmentShader: 'varying vec2 u;uniform sampler2D a,b;uniform float t;void main(){gl_FragColor=mix(texture2D(a,u),texture2D(b,u),t);}', depthTest: false, depthWrite: false });
+const cetakan = () => new THREE.ShaderMaterial({
+  uniforms: { a: { value: null }, b: { value: null }, t: { value: 0 }, e: { value: 1 } }, vertexShader: VS, depthTest: false, depthWrite: false, toneMapped: false,
+  fragmentShader: `varying vec2 u;uniform sampler2D a,b;uniform float t,e;
+  vec3 nada(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));const float s=.72;if(p<s)return c;float d=1.-s,n=1.-d*d/(p+d-s);c*=n/p;float g=1.-1./(.15*(p-n)+1.);return mix(c,vec3(n),g);}
+  void main(){vec4 c=mix(texture2D(a,u),texture2D(b,u),t);float k=clamp(c.a,0.,1.);if(k<.002){gl_FragColor=vec4(0.);return;}vec3 r=nada(c.rgb/k*e);r=mix(r*12.92,1.055*pow(max(r,vec3(.0031308)),vec3(.41667))-.055,step(.0031308,r));gl_FragColor=vec4(r*k,k);}`,
+});
+
+export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = false }) {
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0, 0);
+  const kanvas = renderer.domElement; wadah.append(kanvas);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
+  const cx = rumah.lebar / 2, cz = rumah.panjang / 2, FF = rumah.antarLantai, T = rumah.tebalDinding, HD = rumah.tinggiDinding;
+
+  // langit untuk pantulan
+  {
+    const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), c = [], p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 10, a = h > 0 ? [1.05 - h * 0.42, 1.07 - h * 0.32, 1.1 - h * 0.16] : [0.42 + h * 0.15, 0.4 + h * 0.15, 0.36 + h * 0.15]; c.push(...a); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.02).texture; pm.dispose(); g.dispose();
+  }
+  const hemi = new THREE.HemisphereLight(0xe9f1ff, 0xd9c6ab, 1);
+  const lampu = (w, uk) => { const l = new THREE.DirectionalLight(w, 1); l.castShadow = true; l.shadow.mapSize.set(uk, uk); l.shadow.bias = -0.0005; l.shadow.normalBias = 0.025; Object.assign(l.shadow.camera, { left: -12.5, right: 12.5, top: 12.5, bottom: -12.5, near: 1, far: 70 }); l.target.position.set(cx, 1.5, cz + 1); scene.add(l, l.target); return l; };
+  const sun = lampu(0xffe9c9, 2048), langit = lampu(0xe3edff, 1024), ARAH = V(-0.52, 0.72, 0.66).normalize();
+  scene.add(hemi);
+  const CAHAYA = 0.95, MATAHARI = 2.9;
+
+  const alias = rumah.bahan || {};
+  const luarArah = (def) => { const dt = def.dari[1] === def.ke[1]; return dt ? (def.dari[1] > 0 ? 1 : -1) : def.dari[0] > 0 ? 1 : -1; };
+  // ---------- dinding dengan bukaan, kusen, daun pintu, gorden ----------
+  function dinding(K, def, H, cut, dasar) {
+    const [x0, z0] = def.dari, [x1, z1] = def.ke, dt = z0 === z1, L = dt ? x1 - x0 : z1 - z0, lua = luarArah(def);
+    // a..b sepanjang dinding, o = jarak dari as dinding (positif = arah luar), t = tebal
+    const bl = (m, a, b, lo, hi, t = T, o = 0, r = 0) => { hi = Math.min(hi, H); if (hi - lo < 0.004 || b - a < 0.003) return; const c = (def.luar ? lua : 1) * o; dt ? K.balok(m, x0 + a, lo, z0 + c - t / 2, b - a, hi - lo, t, r) : K.balok(m, x0 + c - t / 2, lo, z0 + a, t, hi - lo, b - a, r); };
+    const buk = [...def.bukaan].sort((a, c) => a.di - c.di);
+    const bidang = (m, a0, b0, lo0, hi0, t, o) => {
+      let s = a0;
+      for (const b of buk) { const e = b.di + b.lebar, p = Math.max(b.di, a0), q = Math.min(e, b0); if (q <= p) continue; bl(m, s, p, lo0, hi0, t, o); bl(m, p, q, lo0, Math.min(b.bawah, hi0), t, o); bl(m, p, q, Math.max(b.atas, lo0), hi0, t, o); s = q; }
+      bl(m, s, b0, lo0, hi0, t, o);
     };
-    let s = -T / 2;
-    for (const b of [...def.bukaan].sort((a, c) => a.di - c.di)) {
-      const e = b.di + b.lebar;
-      bl(M.kartu, s, b.di, 0, H); bl(M.kartu, b.di, e, 0, b.bawah); bl(M.kartu, b.di, e, b.atas, H);
+    bidang('plester', -T / 2, L + T / 2, dasar, H, T, 0);
+    if (cut) { let s = -T / 2; for (const b of buk) { if (b.atas > H && b.bawah < H) { bl2(s, b.di); s = b.di + b.lebar; } } bl2(s, L + T / 2); }
+    function bl2(a, b) { if (b - a < 0.01) return; dt ? K.balok('potong', x0 + a, H, z0 - T / 2 - 0.002, b - a, 0.012, T + 0.004) : K.balok('potong', x0 - T / 2 - 0.002, H, z0 + a, T + 0.004, 0.012, b - a); }
+    for (const l of def.lapis || []) { const t = l.tebal || 0.035; bidang(l.bahan, l.a, l.b, l.bawah ?? 0, l.atas ?? HD, t, l.sisi * (T / 2 + t / 2) * (def.luar ? 1 : 1)); }
+    if (!def.luar) bidang('putih', 0, L, 0, 0.09, T + 0.024, 0); else bidang('putih', T, L - T, 0, 0.09, 0.012, -(T / 2 + 0.006));
+    for (const b of buk) {
+      const e = b.di + b.lebar, km = 'kusen';
       if (b.jenis === 'jendela' || b.jenis === 'kaca') {
-        bl(M.kaca, b.di, e, b.bawah, b.atas, 0.03);
-        const n = Math.max(1, Math.round(b.lebar / 0.8));
-        for (let i = 0; i <= n; i++) { const q = b.di + (b.lebar * i) / n; bl(M.gelap, Math.max(b.di, q - 0.025), Math.min(e, q + 0.025), b.bawah, b.atas, 0.07); }
-        bl(M.gelap, b.di, e, b.atas - 0.05, b.atas, 0.07);
-      } else if (b.jenis === 'gulung') bl(M.logam, b.di, e, 1.5, b.atas, 0.05);
+        const f = 0.05, n = Math.max(1, Math.round(b.lebar / 0.85)), dl = 0.09;
+        bl(km, b.di, b.di + f, b.bawah, b.atas, dl); bl(km, e - f, e, b.bawah, b.atas, dl); bl(km, b.di, e, b.atas - f, b.atas, dl); bl(km, b.di, e, b.bawah, b.bawah + f, dl);
+        for (let i = 1; i < n; i++) { const q = b.di + (b.lebar * i) / n; bl(km, q - 0.03, q + 0.03, b.bawah, b.atas, 0.06); }
+        bl('kaca', b.di + f, e - f, b.bawah + f, b.atas - f, 0.012);
+        if (b.jenis === 'jendela' && b.bawah > 0.3) bl('beton', b.di - 0.05, e + 0.05, b.bawah - 0.05, b.bawah, T + 0.12, 0.05);
+        if (b.jenis === 'kaca') bl('hitam', b.di + b.lebar / 2 - 0.08, b.di + b.lebar / 2 - 0.055, 0.85, 1.25, 0.12);
+        if (b.bingkai) { const p = b.bingkai, o = T / 2 + p / 2, t = 0.06; bl(km, b.di - t, b.di, b.bawah - t, b.atas + t, p, o); bl(km, e, e + t, b.bawah - t, b.atas + t, p, o); bl(km, b.di, e, b.atas, b.atas + t, p, o); bl(km, b.di, e, b.bawah - t, b.bawah, p, o); }
+        if (!cut && def.luar && b.lebar >= 1 && b.bawah < 1.05 && !b.tanpaGorden) {
+          const y1 = Math.min(b.atas + 0.16, HD - 0.05), dalam = -lua * (T / 2 + 0.09), lb = b.lebar * 0.2 + 0.12;
+          bl('hitam', b.di - 0.16, e + 0.16, y1, y1 + 0.025, 0.025, -(T / 2 + 0.09));
+          for (const a of [b.di - 0.14, e + 0.14 - lb]) {
+            const n2 = 48, g = new THREE.PlaneGeometry(lb, y1 - 0.03, n2, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / lb) * 44) * 0.028); g.computeVertexNormals(); g.translate(a + lb / 2, 0.03 + (y1 - 0.03) / 2, 0);
+            K.tambah('tirai', g, dt ? new THREE.Matrix4().makeTranslation(x0, 0, z0 + dalam) : new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0 + dalam, 0, z0));
+          }
+        }
+      } else if (b.jenis === 'gulung') { for (let y = 0; y < b.atas - 0.01; y += 0.1) bl('besi', b.di, e, y + 0.008, y + 0.1, 0.035); bl(km, b.di - 0.05, b.di, 0, b.atas, 0.1, 0.03); bl(km, e, e + 0.05, 0, b.atas, 0.1, 0.03); bl(km, b.di - 0.05, e + 0.05, b.atas, b.atas + 0.05, 0.1, 0.03); }
       else if (b.jenis === 'pintu') {
-        const h = Math.min(b.atas, H), lw = b.lebar;
-        // daun pintu terbuka 90° ke dalam
-        if (def.luar) { bl(M.pintu, b.di + 0.03, b.di + lw - 0.03, 0, h - 0.03, 0.05); s = e; continue; }
-        const arah = 1;
-        if (datar) balok(g, M.pintu, x0 + b.di, 0, arah > 0 ? z0 : z0 - lw * 0.75, 0.04, h, lw * 0.75);
-        else balok(g, M.pintu, arah > 0 ? x0 : x0 - lw * 0.75, 0, z0 + b.di, lw * 0.75, h, 0.04);
+        for (const [p, q] of [[b.di, b.di + 0.035], [e - 0.035, e]]) bl('kayuTua', p, q, 0, b.atas, T + 0.03); bl('kayuTua', b.di, e, b.atas - 0.035, b.atas, T + 0.03);
+        if (def.luar) { const n = Math.round(b.lebar / 0.1); for (let i = 0; i < n; i++) { const w = (b.lebar - 0.07) / n; bl('kayuTua', b.di + 0.035 + w * i + 0.002, b.di + 0.035 + w * (i + 1) - 0.002, 0.01, b.atas - 0.04, 0.05); } bl('kuningan', e - 0.16, e - 0.135, 0.75, 1.65, 0.025, 0.06); }
+        else {
+          const lw = b.lebar - 0.08, h = Math.min(b.atas - 0.04, H), px = b.di + 0.04;
+          const P = (m, a, w, y, hh, o, t) => { if (y >= H) return; hh = Math.min(hh, H - y); dt ? K.balok(m, x0 + px + o, y, z0 + a, t, hh, w) : K.balok(m, x0 + a, y, z0 + px + o, w, hh, t); };
+          P('kayu', 0, lw, 0.01, h - 0.01, 0, 0.038); P('hitam', lw - 0.1, 0.045, 1.02, 0.02, -0.035, 0.108); for (const y of [0.5, 1.1, 1.7]) P('kayuTua', 0.05, lw - 0.1, y, 0.008, -0.002, 0.042);
+        }
       }
-      s = e;
     }
-    bl(M.kartu, s, L + T / 2, 0, H);
   }
 
-  const PERABOT = {
-    kasur(b, w, d) {
-      b(M.kayu, 0, 0.06, 0, w, 0.2, d, 0.03); b(M.putih, 0.03, 0.24, 0.03, w - 0.06, 0.24, d - 0.1, 0.09); b(M.kain, 0, 0.27, -0.02, w, 0.25, d * 0.64, 0.09); b(M.kayu, -0.04, 0, d - 0.07, w + 0.08, 0.95, 0.07, 0.03);
-      const n = w > 1.3 ? 2 : 1, l = Math.min(0.68, w / n - 0.14); for (let i = 0; i < n; i++) b(M.putih, (w / n) * (i + 0.5) - l / 2, 0.45, d - 0.56, l, 0.16, 0.4, 0.08);
-    },
-    sofa(b, w, d) {
-      b(M.kain, 0, 0.08, 0, w, 0.26, d, 0.06); b(M.kain, 0.02, 0.3, d - 0.24, w - 0.04, 0.5, 0.22, 0.09); b(M.kain, 0, 0.12, 0, 0.18, 0.46, d, 0.07); b(M.kain, w - 0.18, 0.12, 0, 0.18, 0.46, d, 0.07);
-      const n = Math.round((w - 0.36) / 0.72), l = (w - 0.36) / n; for (let i = 0; i < n; i++) b(M.kain, 0.18 + l * i + 0.01, 0.3, 0.02, l - 0.02, 0.17, d - 0.26, 0.06);
-      b(M.karpet, 0.24, 0.45, d - 0.36, 0.36, 0.34, 0.13, 0.06);
-    },
-    meja(b, w, d) { const h = w < 1 && d < 0.6 ? 0.42 : 0.74; b(M.kayu, 0, h - 0.05, 0, w, 0.05, d); for (const x of [0.03, w - 0.09]) for (const z of [0.03, d - 0.09]) b(M.kayu, x, 0, z, 0.06, h - 0.05, 0.06); },
-    kursi(b, w, d) { b(M.kayu, 0, 0.4, 0, w, 0.05, d); b(M.kayu, 0, 0.45, d - 0.05, w, 0.42, 0.05); for (const x of [0, w - 0.05]) for (const z of [0, d - 0.05]) b(M.kayu, x, 0, z, 0.05, 0.4, 0.05); },
-    lemari(b, w, d) { const h = d < 0.45 ? 1.1 : 2.1; b(M.kayu, 0, 0, 0, w, h, d); b(M.gelap, w / 2 - 0.01, 0.05, -0.01, 0.02, h - 0.1, 0.02); },
-    dapur(b, w, d) { b(M.putih, 0, 0, 0, w, 0.84, d); b(M.gelap, 0, 0.84, 0, w, 0.05, d); b(M.logam, w * 0.2, 0.885, 0.12, 0.6, 0.02, 0.36); b(M.logam, w * 0.65, 0.89, 0.1, 0.6, 0.04, 0.4); },
-    kulkas(b, w, d) { b(M.logam, 0, 0, 0, w, 1.6, d); },
-    mesincuci(b, w, d) { b(M.putih, 0, 0, 0, w, 0.85, d); b(M.gelap, 0.15, 0.3, d, w - 0.3, 0.3, 0.01); },
-    tv(b, w, d) { b(M.kayu, 0, 0, 0, w, 0.4, d); b(M.gelap, 0.1, 0.55, d - 0.08, w - 0.2, 0.68, 0.05); },
-    kloset(b, w, d) { b(M.putih, 0.02, 0, 0.18, w - 0.04, 0.4, d - 0.18, 0.12); b(M.putih, 0, 0, 0, w, 0.75, 0.2, 0.04); },
-    wastafel(b, w, d) { b(M.kayu, 0, 0, 0, w, 0.76, d); b(M.putih, -0.02, 0.76, -0.02, w + 0.04, 0.12, d + 0.04, 0.05); b(M.logam, w / 2 - 0.02, 0.88, 0.04, 0.04, 0.2, 0.04); },
-    karpet(b, w, d) { b(M.karpet, 0, 0.02, 0, w, 0.015, d); },
-    sajadah(b, w, d) { b(M.sajadah, 0, 0.02, 0, w, 0.015, d); },
-    motor(b, w, d, g) {
-      for (const z of [0.3, d - 0.3]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.06, 8, 20), M.gelap); o.rotation.y = Math.PI / 2; o.position.set(0, 0.29, z - d / 2); o.castShadow = true; g.add(o); }
-      b(M.atap, w / 2 - 0.13, 0.34, 0.12, 0.26, 0.32, 0.85, 0.1); b(M.gelap, w / 2 - 0.13, 0.66, 0.15, 0.26, 0.11, 0.8, 0.05); b(M.atap, w / 2 - 0.15, 0.25, d - 0.78, 0.3, 0.72, 0.2, 0.08); b(M.atap, w / 2 - 0.1, 0.24, 0.75, 0.2, 0.12, 0.4, 0.04); b(M.gelap, 0.02, 0.95, d - 0.68, w - 0.04, 0.045, 0.045);
-    },
-    tanaman(b, w, d, g) { b(M.atap, 0.08, 0, 0.08, w - 0.16, 0.34, d - 0.16, 0.04); dedaunan(g, 0, 0.62, 0, w * 0.52); },
-  };
-
-  // --- bangun rumah dari data ---
+  // ---------- bangun rumah dari data ----------
   const model = new THREE.Group(); scene.add(model);
-  const lt = [];
-  const T = rumah.tebalDinding, FF = rumah.antarLantai;
+  const lt = [], R = dadu(7), tutup = [];
+  const bagian = (K, e, y = 0) => {
+    if (e.jenis === 'kisi') { const [k, w] = e.arah === 'z' ? ['z', 'd'] : e.arah === 'y' ? ['y', 'h'] : ['x', 'w']; for (let i = 0; i * e.jarak <= e[w] - e.tebal + 1e-6; i++) { const q = { ...e, [k]: e[k] + i * e.jarak, [w]: e.tebal }; K.balok(e.bahan, q.x, y + q.y, q.z, q.w, q.h, q.d); } }
+    else if (e.jenis === 'silinder') K.silinder(e.bahan, e.x, y + e.y, e.z, e.r, e.r2 || e.r, e.h);
+    else K.balok(e.bahan, e.x, y + e.y, e.z, e.w, e.h, e.d, e.sudut || 0);
+  };
   rumah.lantai.forEach((L, i) => {
-    const g = new THREE.Group(), isi = new THREE.Group(), penuh = new THREE.Group(), cut = new THREE.Group();
+    const g = new THREE.Group(), isi = new THREE.Group(), penuh = new THREE.Group(), cut = new THREE.Group(), Ki = new Kumpulan(alias), Kp = new Kumpulan(alias), Kc = new Kumpulan(alias);
     g.position.y = i * FF;
-    for (const [x, z, w, d] of L.pelat) balok(isi, M.kartu, x, -0.2, z, w, 0.2, d);
-    for (const r of L.ruang) balok(isi, mat(WARNA[r.jenis]), r.x, 0, r.z, r.w, 0.015, r.d).castShadow = false;
-    for (const w of L.dinding) { const ds = i && w.luar ? -0.2 : 0; dinding(penuh, w, T, FF - 0.2, false, ds); dinding(cut, w, T, POTONG, true, ds); }
-    for (const [[ax, az], [bx, bz]] of L.pagar) {
-      const dx = Math.max(bx - ax, 0.04), dz = Math.max(bz - az, 0.04);
-      balok(isi, M.gelap, ax, 0.88, az, dx, 0.04, dz);
-      const n = Math.round(Math.max(dx, dz) / 0.16);
-      for (let k = 0; k <= n; k++) balok(isi, M.gelap, ax + ((dx - 0.04) * k) / n, 0, az + ((dz - 0.04) * k) / n, 0.02, 0.88, 0.02);
+    for (const [x, z, w, d] of L.pelat) Ki.balok('plester', x, -0.2, z, w, 0.2, d);
+    for (const r of L.ruang) Ki.balok(r.lantai || LANTAI[r.jenis], r.x, 0, r.z, r.w, 0.014, r.d);
+    for (const w of L.dinding) { const ds = i && w.luar ? -0.2 : 0; dinding(Kp, w, HD, false, ds); dinding(Kc, w, POTONG, true, ds); }
+    for (const [[ax, az], [bx, bz], jenis] of L.pagar) {
+      const dx = bx - ax, dz = bz - az, P = Math.max(dx, dz), pada = (m, s, e, y, h, t, r) => (dx > dz ? Ki.balok(m, ax + s, y, az - t / 2, e - s, h, t, r) : Ki.balok(m, ax - t / 2, y, az + s, t, h, e - s, r));
+      pada('hitam', 0, P, 0.92, 0.035, 0.05);
+      if (jenis === 'kaca') { pada('hitam', 0, P, 0.02, 0.05, 0.05); const n = Math.max(1, Math.round(P / 1.3)); for (let k = 0; k < n; k++) pada('kaca', (P / n) * k + 0.02, (P / n) * (k + 1) - 0.02, 0.07, 0.85, 0.014); for (let k = 0; k <= n; k++) pada('hitam', Math.max(0, (P / n) * k - 0.018), Math.min(P, (P / n) * k + 0.018), 0.02, 0.9, 0.04); }
+      else for (let k = 0, n = Math.round(P / 0.11); k <= n; k++) pada('hitam', Math.max(0, (P * k) / n - 0.007), Math.min(P, (P * k) / n + 0.007), 0, 0.92, 0.014);
     }
     for (const q of L.perabot) {
-      const o = new THREE.Group();
-      PERABOT[q.jenis]((m, x, y, z, w, h, d, b) => balok(o, m, x - q.w / 2, y, z - q.d / 2, w, h, d, b), q.w, q.d, o);
-      o.position.set(q.x, 0.015, q.z); o.rotation.y = (q.putar * Math.PI) / 2; isi.add(o);
+      const Kt = (y) => (y >= 1.3 || q.jenis === 'lampu' || q.jenis === 'lukisan' ? Kp : Ki); // yang tinggi ikut hilang saat dinding dipotong
+      const M = new THREE.Matrix4().makeRotationY((q.putar * Math.PI) / 2).setPosition(q.x, 0.014, q.z), mm = M.clone().multiply(new THREE.Matrix4().makeTranslation(-q.w / 2, 0, -q.d / 2));
+      if (q.jenis === 'lampu') mm.copy(M);
+      PERABOT[q.jenis]({
+        b: (m, x, y, z, w, h, d, r) => Kt(y).balok(m, x, y, z, w, h, d, r, mm), s: (m, x, y, z, a, b, h) => Kt(y).silinder(m, x, y, z, a, b, h, mm),
+        g: (m, x, y, z, r) => { const o = new THREE.SphereGeometry(r, 16, 12); o.translate(x, y, z); Ki.tambah(m, o, mm); },
+        c: (m, x, y, z, r, h, sx) => { const o = new THREE.CylinderGeometry(r, r, h, 32); sx ? o.rotateZ(Math.PI / 2) : o.rotateX(Math.PI / 2); o.translate(x, y, z); Kt(y).tambah(m, o, mm); },
+        t: (m, x, y, z, r, s) => { const o = new THREE.TorusGeometry(r, s, 10, 28); o.rotateY(Math.PI / 2); o.translate(x, y, z); Ki.tambah(m, o, mm); },
+        daun: (j, x, y, z, r) => TANAM[j](Ki, q.x + x, y + 0.014, q.z + z, r, R),
+      }, q.w, q.d, q);
     }
     if (rumah.tangga.dariLantai === i) {
-      const t = rumah.tangga, n = t.anak - 1, tr = (t.zBawah - t.zAtas) / n, r = FF / t.anak;
-      for (let k = 0; k < n; k++) balok(isi, M.kayu, t.x, Math.max(0, r * (k + 1) - 0.3), t.zBawah - tr * (k + 1), t.w, Math.min(0.3, r * (k + 1)), tr);
+      const t = rumah.tangga, n = t.anak - 1, tr = (t.zBawah - t.zAtas) / n, r = FF / t.anak, sud = Math.atan2(r, tr), pj = Math.hypot(r * n, tr * n);
+      for (let k = 0; k < n; k++) Ki.balok('kayu', t.x, r * (k + 1) - 0.05, t.zBawah - tr * (k + 1) - 0.01, t.w, 0.05, tr + 0.025, 0.006);
+      const miring = (m, x, y, w, h, l = pj) => { const g2 = new THREE.BoxGeometry(w, h, l); const M = new THREE.Matrix4().makeRotationX(sud).setPosition(x, y + (r * n) / 2, (t.zBawah + t.zAtas) / 2); Ki.tambah(m, g2, M); };
+      miring('hitam', t.x + 0.05, -0.02, 0.03, 0.2); miring('hitam', t.x + t.w - 0.05, -0.02, 0.03, 0.2); miring('hitam', t.x + t.w - 0.02, 1.02, 0.045, 0.035);
+      for (let k = 0; k < n; k++) for (const f of [0.25, 0.75]) Ki.balok('hitam', t.x + t.w - 0.027, r * (k + 1), t.zBawah - tr * (k + f) - 0.007, 0.014, 1.02 - r * (1 - f), 0.014);
     }
-    if (i === 0) for (const [x, z] of rumah.tiang) balok(penuh, M.kartu, x - 0.1, 0, z - 0.1, 0.2, FF - 0.2, 0.2);
-    g.add(isi, penuh, cut); model.add(g); lt.push({ g, penuh, cut });
+    for (const e of L.fasad || []) bagian(e.tetap ? Ki : Kp, e);
+    if (i === 0) for (const [x, z] of rumah.tiang) Kp.balok('kusen', x - 0.05, 0, z - 0.05, 0.1, FF - 0.2, 0.1);
+    // lampu tanam di plafon
+    for (const r of L.ruang) if (r.jenis !== 'luar' && r.jenis !== 'garasi') { const a = Math.max(1, Math.round(r.w / 1.7)), b = Math.max(1, Math.round(r.d / 1.9)); for (let p = 0; p < a; p++) for (let q = 0; q < b; q++) { const x = r.x + (r.w * (p + 0.5)) / a, z = r.z + (r.d * (q + 0.5)) / b; if (i === 0 && x < 1 && z > 0.9 && z < 5) continue; Kp.silinder('putih', x, HD - 0.012, z, 0.065, 0.065, 0.011); Kp.silinder('lampu', x, HD - 0.016, z, 0.045, 0.045, 0.006); } }
+    Ki.jadi(isi); Kp.jadi(penuh); Kc.jadi(cut); g.add(isi, penuh, cut); model.add(g); lt.push({ g, penuh, cut });
   });
-  const tn = rumah.tanah;
-  for (const t of rumah.taman || []) {
-    if (t.jenis === 'pohon') { balok(model, M.kayu, t.x - 0.06, -0.2, t.z - 0.06, 0.12, 1.3, 0.12); dedaunan(model, t.x, 1.75, t.z, t.r || 0.75); }
-    else if (t.jenis === 'semak') dedaunan(model, t.x, 0.02, t.z, t.r || 0.3);
-    else balok(model, M[t.jenis], t.x, -0.2, t.z, t.w, t.jenis === 'rumput' ? 0.05 : 0.035, t.d).castShadow = false;
-  }
-  balok(model, M.alas, tn.x, -0.32, tn.z, tn.w, 0.12, tn.d);
+
+  // ---------- atap ----------
   const atap = new THREE.Group();
   {
-    const e = rumah.atap.teritis, W = rumah.lebar + 2 * e, D = rumah.panjang + 2 * e, h = (Math.tan((rumah.atap.sudut * Math.PI) / 180) * Math.min(W, D)) / 2;
-    const k = Math.max(0, W - D) / 2, l = Math.max(0, D - W) / 2;
-    const a = [-W / 2, 0, -D / 2], b = [W / 2, 0, -D / 2], c = [W / 2, 0, D / 2], d = [-W / 2, 0, D / 2], p1 = [-k, h, -l], p2 = [k, h, l];
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([d, c, p2, d, p2, p1, b, a, p1, b, p1, p2, c, b, p2, a, d, p1].flat(), 3));
-    geo.computeVertexNormals();
-    // baris genteng: u sejajar tepi atap, v ke arah bubungan
-    const ps = geo.attributes.position, nm = geo.attributes.normal, uv = [];
-    for (let i = 0; i < ps.count; i++) uv.push(Math.abs(nm.getX(i)) > Math.abs(nm.getZ(i)) ? ps.getZ(i) : ps.getX(i), ps.getY(i) / Math.sin((rumah.atap.sudut * Math.PI) / 180));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-    const gx = cv.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, 128, 128);
-    for (const [y, s] of [[0, 0], [64, 32]]) { gx.fillStyle = '#c9b9b2'; gx.fillRect(0, y + 56, 128, 8); gx.fillStyle = '#e6dcd8'; for (let x = s; x < 128 + s; x += 64) gx.fillRect((x + 60) % 128, y, 4, 60); }
-    const gtx = new THREE.CanvasTexture(cv); gtx.wrapS = gtx.wrapT = THREE.RepeatWrapping; gtx.repeat.set(1.4, 1.4); gtx.colorSpace = THREE.SRGBColorSpace; gtx.anisotropy = 8;
-    const o = new THREE.Mesh(geo, mat(0xd0623f, { side: THREE.DoubleSide, map: gtx })); o.castShadow = o.receiveShadow = true; atap.add(o);
-    balok(atap, M.kartu, -W / 2, -0.14, -D / 2, W, 0.14, D);
-    atap.position.set(rumah.lebar / 2, rumah.lantai.length * FF - 0.06, rumah.panjang / 2);
-    model.add(atap);
+    const K = new Kumpulan(alias), A = rumah.atap, W = rumah.lebar, D = rumah.panjang, y0 = (rumah.lantai.length - 1) * FF + HD;
+    const bidang = (m, p, uv) => { const g = new THREE.BufferGeometry(), id = p.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]; g.setAttribute('position', new THREE.Float32BufferAttribute(id.flatMap((k) => p[k]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(id.flatMap((k) => uv[k]), 2)); g.computeVertexNormals(); K.tambah(m, g, null, false); };
+    if (A.jenis !== 'datar') K.balok('plester', 0, y0, 0, W, 0.05, D);
+    if (A.jenis === 'pelana') {
+      const px = A.puncakX, n = A.naik, zb = -A.belakang, zf = D + A.depan, tb = 0.17;
+      for (const [xe, s] of [[-A.samping, 1], [W + A.samping, -1]]) {
+        const kj = n / (s > 0 ? px : W - px), ye = y0 - kj * A.samping, yp = y0 + n, L = Math.hypot(px - xe, yp - ye), P = zf - zb, nx = (-(yp - ye) * s) / L * tb, ny = (Math.abs(px - xe) / L) * tb, up = tb / (Math.abs(px - xe) / L);
+        const a = [xe, ye, zb], b = [xe, ye, zf], c = [px, yp, zf], d = [px, yp, zb], a2 = [xe + nx, ye + ny, zb], b2 = [xe + nx, ye + ny, zf], c2 = [px, yp + up, zf], d2 = [px, yp + up, zb], bal = (q) => (s > 0 ? q : [...q].reverse());
+        bidang('genteng', bal([a2, b2, c2, d2]), bal([[0, 0], [P, 0], [P, L], [0, L]])); bidang('papan', bal([d, c, b, a]), bal([[0, L], [P, L], [P, 0], [0, 0]].map(([u, v]) => [v, u])));
+        const uk = [[0, 0], [1, 0], [1, 0.2], [0, 0.2]]; bidang('kusen', bal([a, b, b2, a2]), uk); bidang('kusen', bal([b, c, c2, b2]), uk); bidang('kusen', bal([d, a, a2, d2]), uk);
+        K.balok('kusen', s > 0 ? xe - 0.1 : xe, ye + 0.02, zb, 0.1, 0.11, P);
+      }
+      K.balok('kusen', px - 0.09, y0 + n + 0.16, zb, 0.18, 0.05, zf - zb, 0.02);
+      for (const [z, m, s] of [[D + T / 2, 'segitiga', 1], [-T / 2, 'plester', -1]]) { const p = [[-T / 2, y0, z], [W + T / 2, y0, z], [px, y0 + n, z]], u = p.map((q) => [q[0], q[1]]); bidang(m, s > 0 ? p : p.reverse(), s > 0 ? u : u.reverse()); }
+      if (A.kisi) for (let x = 0.35; x < W; x += 0.32) { const h = x < px ? (n * x) / px : (n * (W - x)) / (W - px); K.balok('papan', x - 0.02, y0, D + T / 2, 0.04, h, 0.05); }
+    } else if (A.jenis === 'datar') {
+      const o = A.teritis; K.balok('plester', -o, y0, -o, W + 2 * o, 0.26, D + 2 * o + (A.depan || 0)); K.balok('beton', -T / 2, y0 + 0.26, -T / 2, W + T, 0.02, D + T);
+      for (const [x, z, w, d] of [[-T / 2, -T / 2, W + T, 0.14], [-T / 2, D + T / 2 - 0.14, W + T, 0.14], [-T / 2, 0, 0.14, D], [W + T / 2 - 0.14, 0, 0.14, D]]) K.balok('plester', x, y0 + 0.26, z, w, 0.22, d);
+      K.balok('kusen', -o - 0.01, y0 + 0.19, -o - 0.01, W + 2 * o + 0.02, 0.08, D + 2 * o + (A.depan || 0) + 0.02);
+    } else {
+      let a = [-A.teritis, -A.teritis, W + A.teritis, D + A.teritis + (A.depan || 0)], y = y0 - 0.12;
+      K.balok('papan', a[0], y - 0.04, a[1], a[2] - a[0], 0.05, a[3] - a[1]); K.balok('kusen', a[0] - 0.05, y - 0.02, a[1] - 0.05, a[2] - a[0] + 0.1, 0.14, a[3] - a[1] + 0.1);
+      for (const [masuk, kj] of A.tingkat) {
+        const i = Math.min(masuk, (a[2] - a[0]) / 2, (a[3] - a[1]) / 2), h = i * kj, b = [a[0] + i, a[1] + i, a[2] - i, a[3] - i], yy = y + 0.12, L = Math.hypot(i, h);
+        const S = [[[a[0], a[3]], [a[2], a[3]], [b[2], b[3]], [b[0], b[3]], 0], [[a[2], a[3]], [a[2], a[1]], [b[2], b[1]], [b[2], b[3]], 1], [[a[2], a[1]], [a[0], a[1]], [b[0], b[1]], [b[2], b[1]], 0], [[a[0], a[1]], [a[0], a[3]], [b[0], b[3]], [b[0], b[1]], 1]];
+        for (const [p, q, r2, s2, sb] of S) bidang('genteng', [[p[0], yy, p[1]], [q[0], yy, q[1]], [r2[0], yy + h, r2[1]], [s2[0], yy + h, s2[1]]], [[p[sb], 0], [q[sb], 0], [r2[sb], L], [s2[sb], L]]);
+        for (const [p, q] of [[[a[0], a[1]], [b[0], b[1]]], [[a[2], a[1]], [b[2], b[1]]], [[a[2], a[3]], [b[2], b[3]]], [[a[0], a[3]], [b[0], b[3]]]]) K.batang('genteng', V(p[0], yy + 0.02, p[1]), V(q[0], yy + h + 0.02, q[1]), 0.07, 0.07);
+        a = b; y = yy + h - 0.12;
+      }
+      K.batang('genteng', V(a[0], y + 0.15, a[1]), V(a[2] + 0.001, y + 0.15, a[3] + 0.001), 0.1, 0.1);
+    }
+    for (const e of A.fasad || []) bagian(K, e, y0);
+    K.jadi(atap); model.add(atap);
   }
-  // alas potong
-  const grid = new THREE.Group();
-  const garis = (n, langkah, op) => { const q = new THREE.GridHelper(n * langkah, n, 0xffffff, 0xffffff); q.material.transparent = true; q.material.opacity = op; q.position.set(4, -0.33, 4.5); grid.add(q); };
-  garis(40, 1, 0.13); garis(8, 5, 0.3); scene.add(grid);
-  const lantaiBayang = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.28 }));
-  lantaiBayang.rotation.x = -Math.PI / 2; lantaiBayang.position.y = -0.335; lantaiBayang.receiveShadow = true; scene.add(lantaiBayang);
 
-  // --- kamera ---
+  // ---------- tapak ----------
+  {
+    const K = new Kumpulan(alias), t = rumah.tanah, y = -0.2, S = new Kumpulan(), R2 = dadu(21); K.balok('beton', t.x, -0.36, t.z, t.w, 0.12, t.d);
+    for (const q of rumah.taman) {
+      if (TANAM[q.jenis] && q.r) TANAM[q.jenis](K, q.x, (q.y ?? y) + 0.02, q.z, q.r, R2);
+      else if (q.jenis === 'permukaan') { K.balok(q.bahan, q.x, -0.24, q.z, q.w, 0.24 + y + (q.naik || 0.02), q.d); if (q.bahan === 'rumput') TANAM.rumput(K, q, y + 0.02, R2); }
+      else bagian(K, q);
+    }
+    K.jadi(model);
+    const jl = t.z + t.d, lebar = 60, bd = (m, z, d, yy) => { const g = new THREE.PlaneGeometry(lebar, d); g.rotateX(-Math.PI / 2); g.translate(cx, yy, z + d / 2); S.tambah(memudar(m, cx, cz + 1.5, 10, 21), g); };
+    bd('plester', -30, 30 + jl, -0.365); bd('beton', jl, 1.3, -0.34); bd('aspal', jl + 1.3, 30, -0.4);
+    const tepi = new THREE.BoxGeometry(lebar, 0.12, 0.14); tepi.translate(cx, -0.37, jl + 1.3); S.tambah(memudar('beton', cx, cz + 1.5, 10, 21), tepi);
+    S.jadi(model, false);
+  }
+  model.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  const puncak = new THREE.Box3().setFromObject(atap).max.y; // rumah lebih tinggi → kamera lebih mundur
+  // Dari dalam ruangan, langit dihitung menembus plafon supaya ruangan terang tapi sudutnya tetap lembut.
+  const daftarTutup = (i) => { tutup.length = 0; const kum = (g) => g.traverse((o) => { if (o.isMesh && o.castShadow) tutup.push(o); }); kum(atap); lt.forEach((l, k) => { if (k > i) kum(l.g); }); };
+
+  // ---------- kamera ----------
   const ctl = new OrbitControls(cam, kanvas);
-  ctl.enableDamping = true; ctl.maxPolarAngle = 1.5; ctl.minDistance = 5; ctl.maxDistance = 60; ctl.enablePan = !gulir;
+  ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.maxPolarAngle = 1.52; ctl.minDistance = 5; ctl.maxDistance = 60; ctl.enablePan = !gulir;
   if (gulir) { ctl.enableZoom = false; kanvas.style.touchAction = 'pan-y'; }
-  const tenang = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  ctl.autoRotate = putar && !tenang; ctl.autoRotateSpeed = 0.7;
-  ctl.addEventListener('start', () => { ctl.autoRotate = false; });
   const S = { lantai: 'utuh', mode: 'maket', ruang: null, yaw: 0, pitch: 0 };
-  let jarum = [], onPos = null, kotor = true, hidup = true;
+  let jarum = [], onPos = null, kotor = true, hidup = true, lebarK = 0, tinggiK = 0;
 
   function bingkai() {
-    const cx = rumah.lebar / 2, cz = rumah.panjang / 2 + 0.6, utuh = S.lantai === 'utuh', y = utuh ? 3 : S.lantai * FF;
-    const asp = cam.aspect, jauh = (utuh ? 27 : 23) * Math.max(1, (utuh ? 1.12 : 1) / asp);
-    cam.fov = 32; ctl.target.set(cx, y, cz);
-    if (S.mode === 'atas') { cam.position.set(cx, y + jauh * 1.02, cz + 0.01); ctl.enableRotate = false; }
-    else { const v = utuh ? [0.62, 0.42, 0.95] : [0.35, 1.15, 0.75], n = Math.hypot(...v); cam.position.set(cx + (v[0] / n) * jauh, y + (v[1] / n) * jauh, cz + (v[2] / n) * jauh); ctl.enableRotate = true; }
-    cam.updateProjectionMatrix(); ctl.update();
+    const utuh = S.lantai === 'utuh', y = utuh ? puncak * 0.36 : S.lantai * FF + 0.3, asp = cam.aspect * (1 - geser), fov = utuh ? 26 : 30;
+    const jauh = (utuh ? 27.5 * Math.max(0.9, puncak / 8.7) : 24.5) * Math.max(1, (utuh ? 1.28 : 1.02) / asp);
+    cam.fov = fov; ctl.target.set(cx + (utuh ? 0.2 : 0), y, cz + (utuh ? 1.4 : 0.7));
+    if (S.mode === 'atas') { cam.position.set(cx, y + jauh * 1.02, cz + 0.71); ctl.enableRotate = false; }
+    else { const v = utuh ? [0.62, 0.2, 1] : [0.35, 1.15, 0.75], n = Math.hypot(...v); cam.position.copy(ctl.target).add(V(...v).multiplyScalar(jauh / n)); ctl.enableRotate = true; }
+    ctl.update();
   }
   function terapkan(gantiKamera = true) {
     const masuk = S.mode === 'masuk', utuh = S.lantai === 'utuh';
-    lt.forEach((l, i) => {
-      l.g.visible = masuk || utuh || i <= S.lantai;
-      const p = !masuk && !utuh && i === S.lantai;
-      l.cut.visible = p; l.penuh.visible = !p;
-    });
-    atap.visible = masuk || (utuh && S.mode !== 'atas') || utuh;
-    ctl.enabled = !masuk; scene.background = masuk ? langit : null; dalam.intensity = masuk ? 1.5 : 0; grid.visible = !masuk;
+    lt.forEach((l, i) => { l.g.visible = masuk || utuh || i <= S.lantai; const p = !masuk && !utuh && i === S.lantai; l.cut.visible = p; l.penuh.visible = !p; });
+    atap.visible = masuk || utuh; ctl.enabled = !masuk; daftarTutup(masuk ? S.lantai : 99);
     if (gantiKamera) {
       if (masuk) {
-        const i = S.lantai, r = rumah.lantai[i].ruang.find((q) => q.id === S.ruang) || rumah.lantai[i].ruang[1];
-        S.ruang = r.id;
-        const memanjang = r.d >= r.w;
-        cam.fov = 72; cam.position.set(r.x + (memanjang ? r.w / 2 : r.w * 0.86), i * FF + 1.6, r.z + (memanjang ? r.d * 0.12 : r.d / 2));
-        if (r.jenis === 'luar') { S.yaw = 0; cam.position.set(r.x + 0.5, i * FF + 1.6, r.z + r.d / 2); S.yaw = -Math.PI / 2; } else S.yaw = memanjang ? Math.PI : Math.PI / 2;
-        if (r.balik) { S.yaw += Math.PI; memanjang ? (cam.position.z = r.z + r.d * 0.88) : (cam.position.x = r.x + r.w * 0.14); }
-        S.pitch = -0.22; cam.updateProjectionMatrix();
+        const i = S.lantai, r = rumah.lantai[i].ruang.find((q) => q.id === S.ruang) || rumah.lantai[i].ruang[1], bd = r.kam;
+        S.ruang = r.id; cam.fov = cam.aspect < 0.8 ? 78 : 62;
+        if (bd) { cam.position.set(bd[0], i * FF + (bd[4] || 1.5), bd[1]); S.yaw = Math.atan2(cam.position.x - bd[2], cam.position.z - bd[3]); }
+        else { const m = r.d >= r.w; cam.position.set(r.x + (m ? r.w / 2 : r.w * 0.88), i * FF + 1.5, r.z + (m ? r.d * 0.1 : r.d / 2)); S.yaw = m ? Math.PI : Math.PI / 2; }
+        S.pitch = -0.13;
       } else bingkai();
     }
     kotor = true;
   }
 
-  // --- ketuk dan geser ---
+  // ---------- ketuk dan geser ----------
   const ray = new THREE.Raycaster(); let turun = null, jari = 0;
   const kena = (e) => {
-    const b = kanvas.getBoundingClientRect();
+    const b = kanvas.getBoundingClientRect(); lihat(0, 0);
     ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), cam);
     return ray.intersectObject(model, true).find((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
   };
-  kanvas.addEventListener('pointerdown', (e) => { jari++; turun = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, multi: jari > 1 }; kotor = true; });
+  kanvas.addEventListener('pointerdown', (e) => { jari++; turun = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, multi: jari > 1 }; });
   const lepas = (e) => {
     jari = Math.max(0, jari - 1);
     if (turun && !turun.multi && e.type === 'pointerup' && onKetuk && Math.hypot(e.clientX - turun.x0, e.clientY - turun.y0) < 8) {
       const h = kena(e);
       if (h) {
-        const q = h.point, lantai = S.lantai === 'utuh' ? Math.max(0, Math.min(rumah.lantai.length - 1, Math.floor((q.y + 0.1) / FF))) : S.lantai;
-        const r = ruangDi(rumah, lantai, q.x, q.z);
+        const q = h.point, lantai = S.lantai === 'utuh' ? Math.max(0, Math.min(rumah.lantai.length - 1, Math.floor((q.y + 0.1) / FF))) : S.lantai, r = ruangDi(rumah, lantai, q.x, q.z);
         onKetuk({ pos: [q.x, q.y, q.z].map((n) => +n.toFixed(2)), lantai, ruang: r ? r.nama : 'Bagian luar' });
       }
     }
@@ -234,39 +330,68 @@ export function buatViewer(wadah, { rumah, putar = false, onKetuk = null, gulir 
   kanvas.addEventListener('pointerup', lepas); kanvas.addEventListener('pointercancel', lepas);
   kanvas.addEventListener('pointermove', (e) => {
     if (!turun || S.mode !== 'masuk') return;
-    S.yaw += (e.clientX - turun.x) * 0.005; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch + (e.clientY - turun.y) * 0.005));
-    turun.x = e.clientX; turun.y = e.clientY; kotor = true;
+    S.yaw += (e.clientX - turun.x) * 0.005; S.pitch = Math.max(-1.2, Math.min(1.1, S.pitch + (e.clientY - turun.y) * 0.005)); turun.x = e.clientX; turun.y = e.clientY; kotor = true;
   });
+  ctl.addEventListener('change', () => { kotor = true; });
 
+  // ---------- gambar ----------
+  const opsi = { type: THREE.HalfFloatType, depthBuffer: false }, rtDasar = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }), rtContoh = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  let rtA = new THREE.WebGLRenderTarget(1, 1, opsi), rtB = new THREE.WebGLRenderTarget(1, 1, opsi);
+  const aduk = new FullScreenQuad(adukan()), cetak = new FullScreenQuad(cetakan());
+  function lihat(jx, jy) { cam.setViewOffset(lebarK, tinggiK, -geser * lebarK * 0.5 + jx, jy, lebarK, tinggiK); }
   const ukur = () => {
-    const w = wadah.clientWidth, h = wadah.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-    if (S.mode !== 'masuk') bingkai(); kotor = true;
+    const w = wadah.clientWidth, h = wadah.clientHeight; if (!w || !h || (w === lebarK && h === tinggiK)) return;
+    lebarK = w; tinggiK = h; const pr = renderer.getPixelRatio();
+    renderer.setSize(w, h, false); for (const r of [rtDasar, rtContoh, rtA, rtB]) r.setSize(Math.round(w * pr), Math.round(h * pr));
+    cam.aspect = w / h; if (S.mode !== 'masuk') bingkai(); kotor = true;
   };
   const ro = new ResizeObserver(ukur); ro.observe(wadah);
-  ctl.addEventListener('change', () => { kotor = true; });
-  const v = new THREE.Vector3();
-  (function putarGambar() {
-    if (!hidup) return; requestAnimationFrame(putarGambar);
+  const arahSun = (a, b) => { const r = 0.028 * Math.sqrt(a), f = b * 6.283; sun.position.copy(sun.target.position).addScaledVector(V(ARAH.x + r * Math.cos(f), ARAH.y + r * Math.sin(f) * 0.6, ARAH.z - r * Math.cos(f)).normalize(), 32); };
+  const tampil = (t) => { const u = cetak.material.uniforms; u.a.value = rtDasar.texture; u.b.value = rtA.texture; u.t.value = t; u.e.value = S.mode === 'masuk' ? 1.0 : 1.02; renderer.setRenderTarget(null); cetak.render(renderer); };
+  const gambar = (rt, mode) => {
+    const dalam = S.mode === 'masuk', am = CAHAYA * (dalam ? 1.25 : 1);
+    sun.visible = mode !== 'langit'; langit.visible = mode === 'langit';
+    sun.intensity = MATAHARI * (mode === 'dasar' ? 1 : 2);
+    langit.intensity = am * 2 * (dalam ? 0.95 : 1.15); hemi.intensity = mode === 'dasar' ? am * 0.98 : mode === 'langit' ? am * 2 * (dalam ? 0.52 : 0.4) : 0;
+    if (mode === 'langit') for (const o of tutup) o.castShadow = false;
+    langit.color.set(dalam ? 0xfff3e4 : 0xf1f3f8); hemi.color.set(dalam ? 0xfff8ef : 0xf3f4f8); hemi.groundColor.set(dalam ? 0xfff0de : 0xd9c6ab);
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+    if (mode === 'langit') for (const o of tutup) o.castShadow = true;
+  };
+  const campurkan = (n) => { const u = aduk.material.uniforms; u.a.value = rtA.texture; u.b.value = rtContoh.texture; u.t.value = 1 / n; renderer.setRenderTarget(rtB); aduk.render(renderer); [rtA, rtB] = [rtB, rtA]; };
+  const N = 48; let n = 0, waktu = 0, lambat = false; const v = V(0, 0, 0);
+  (function putaran(kini) {
+    if (!hidup) return; requestAnimationFrame(putaran);
+    if (!lebarK) return ukur();
     if (S.mode === 'masuk') cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); else ctl.update();
-    if (!kotor) return; kotor = false;
-    renderer.render(scene, cam);
-    if (onPos) onPos(jarum.map((j) => {
-      v.set(...j.pos).project(cam);
-      const tampak = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && (S.lantai === 'utuh' ? S.mode !== 'masuk' : j.lantai === S.lantai);
-      return { id: j.id, x: ((v.x + 1) / 2) * wadah.clientWidth, y: ((1 - v.y) / 2) * wadah.clientHeight, tampak };
-    }));
-  })();
+    if (kotor) {
+      kotor = false; n = 0; lihat(0, 0); arahSun(0, 0); gambar(rtDasar, 'dasar'); tampil(0);
+      if (onPos) onPos(jarum.map((j) => {
+        v.set(...j.pos).project(cam); const tampak = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && (S.lantai === 'utuh' ? S.mode !== 'masuk' : j.lantai === S.lantai);
+        return { id: j.id, x: ((v.x + 1) / 2) * wadah.clientWidth, y: ((1 - v.y) / 2) * wadah.clientHeight, tampak };
+      })); return;
+    }
+    if (n >= N || turun || (lambat && !self.DK_PENUH)) return;
+    // perangkat yang terlalu lambat berhenti di gambar cepat
+    if (n === 1) waktu = kini; if (n === 5 && kini - waktu > 900 && !self.DK_PENUH) { lambat = true; tampil(0); return; }
+    n++;
+    const a = (n * 0.7548776662) % 1, b = (n * 0.5698402909) % 1; lihat(a - 0.5, b - 0.5);
+    arahSun(a, b); gambar(rtContoh, 'sun'); campurkan(n * 2 - 1);
+    const u = (n - 0.5) / N, f = n * 2.399963, r = Math.sqrt(u); langit.position.copy(langit.target.position).add(V(r * Math.cos(f), Math.sqrt(1 - u) + 0.06, r * Math.sin(f)).normalize().multiplyScalar(32));
+    gambar(rtContoh, 'langit'); campurkan(n * 2);
+    // urutan spiral dari atas ke cakrawala baru seimbang di akhir, jadi hasilnya dimunculkan perlahan
+    const t = n / N; tampil(t * t * (3 - 2 * t));
+  })(0);
   terapkan(); ukur();
 
   return {
-    keadaan: S,
+    keadaan: S, kanvas,
+    selesai: () => n >= N || lambat,
     atur(o) { Object.assign(S, o); if (S.mode === 'masuk' && S.lantai === 'utuh') S.lantai = 0; terapkan(); },
     jarum(daftar, cb) { jarum = daftar; onPos = cb; kotor = true; },
     hapus() {
-      hidup = false; ro.disconnect(); ctl.dispose();
-      scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
-      renderer.dispose(); renderer.forceContextLoss(); kanvas.remove();
+      hidup = false; ro.disconnect(); ctl.dispose(); model.traverse((o) => o.geometry?.dispose());
+      for (const r of [rtDasar, rtContoh, rtA, rtB]) r.dispose(); scene.environment.dispose(); renderer.dispose(); renderer.forceContextLoss(); kanvas.remove();
     },
   };
 }

@@ -1,8 +1,13 @@
 import { buatViewer } from './viewer.js';
 import { versiRumah } from './rumah-contoh.js';
 import { denah, maketBrief, periksa, volume, esc, m } from './gambar.js';
+import tropis from './foto/tropis.jpg';
+import minimalis from './foto/minimalis.jpg';
+import industrial from './foto/industrial.jpg';
+import klasik from './foto/klasik.jpg';
 import { PAKET, TAHAP, KEBIASAAN, GAYA, BUDGET, briefKosong, benih, tambahHari } from './data.js';
 
+const FOTO = { tropis, minimalis, industrial, klasik };
 const KUNCI = 'desainkan-prototipe-1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KUNCI)); } catch { /* penyimpanan ditutup */ }
@@ -41,13 +46,13 @@ const LAYAR = {
       <li><div class="gbr alas dekat">${denah(versiRumah(1), 1, { ukuran: false, jarum: aktifContoh(), bingkai: "-.3 5.5 4.9 3.7" })}<p>Jendelanya kekecilan, kamar jadi gelap</p></div><h3>Kamu tancapkan jarum</h3><p>Ada yang kurang pas? Ketuk bagiannya di rumah 3D, tulis maunya, kirim.</p></li></ol></section>
     <section class="isi" id="paket"><h2>Harga jelas dari awal</h2><div class="paket">${PAKET.map((q) => `<article${q.saran ? ' class="saran"' : ''}><h3>${q.nama}</h3><p class="harga">${rp(q.harga)}</p><p class="syarat">${q.revisi} kali revisi, draf pertama ${q.hari} hari kerja</p><ul>${q.isi.map((t) => `<li>${IK.cek}${t}</li>`).join('')}</ul><button class="btn ${q.saran ? 'kuning' : 'tinta'}" data-a="pilih-paket" data-v="${q.id}">Pilih ${q.nama}</button></article>`).join('')}</div><p class="kecil">Harga contoh, belum final.</p></section>
     </main>` + kakiHal;
-    viewer = buatViewer($('#maket'), { rumah: versiRumah(2), putar: true, gulir: true });
+    viewer = buatViewer($('#maket'), { rumah: versiRumah(2), geser: innerWidth > 820 ? 0.4 : 0, gulir: true });
   },
 
   brief() {
     const b = S.brief, n = S.langkah, akhir = LANGKAH.length - 1, L = LANGKAH[n];
     app.innerHTML = `<div class="tanya"><header class="kepala-t"><button class="bulat" data-a="mundur" aria-label="${n ? 'Pertanyaan sebelumnya' : 'Kembali ke beranda'}">${IK.balik}</button><div class="ukur" role="progressbar" aria-label="Kemajuan" aria-valuemin="1" aria-valuemax="${akhir + 1}" aria-valuenow="${n + 1}"><i style="width:${((n + 1) / (akhir + 1)) * 100}%"></i></div><span>${n + 1} dari ${akhir + 1}</span></header>
-    <div class="tanya-isi"><aside class="alas" id="iso">${maketBrief(b, ukIso())}</aside><main><h1>${L.judul}</h1><p class="bantu">${L.bantu}</p><form id="f" novalidate>${L.isi(b)}</form></main></div>
+    <div class="tanya-isi"><aside class="alas" id="iso">${sampingBrief()}</aside><main><h1>${L.judul}</h1><p class="bantu">${L.bantu}</p><form id="f" novalidate>${L.isi(b)}</form></main></div>
     <footer class="kaki-t"><span class="kecil" id="salah" role="alert">Jawaban tersimpan otomatis</span><button class="btn kuning" data-a="maju">${n === akhir ? 'Kirim ke tim' : 'Lanjut'}</button></footer></div>`;
   },
 
@@ -92,7 +97,7 @@ const LAYAR = {
       <div class="baris"><a class="btn kuning" href="#jelajah">Masuk ke rumah 3D</a><button class="btn garis" data-a="salin">Salin link rumah</button></div></div><div class="hero-maket" id="maket" role="img" aria-label="Maket 3D rumah, bisa diputar"></div></section>
       <div class="isi hasil"><h2>Denah</h2><div class="sanding">${r.lantai.map((l, i) => `<figure><figcaption>${l.nama}</figcaption>${denah(r, i)}</figure>`).join('')}</div>
       <h2>Volume pekerjaan</h2><p>Dihitung dari model 3D. ${q === 'konsep' ? 'Rencana biaya tidak termasuk paket Konsep 3D.' : 'Tim memakai angka ini untuk menyusun RAB.'}</p><dl class="vol">${volume(r).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div></main>` + kakiHal;
-    viewer = buatViewer($('#maket'), { rumah: r, putar: true, gulir: true });
+    viewer = buatViewer($('#maket'), { rumah: r, geser: innerWidth > 820 ? 0.4 : 0, gulir: true });
   },
 
   tim() {
@@ -117,7 +122,7 @@ const LANGKAH = [
   { judul: 'Seberapa besar tanahnya?', bantu: 'Perkiraan dulu tidak apa-apa. Tim akan memastikan ulang.', isi: () => angka('lebar', 'Lebar depan', 4, 30, 0.5, 'm') + angka('panjang', 'Panjang ke belakang', 6, 50, 0.5, 'm') + '<h2>Letak tanahnya</h2>' + pilihan('posisi', ['Diapit rumah lain', 'Di pojok jalan', 'Berdiri sendiri']) },
   { judul: 'Rumahnya mau seperti apa?', bantu: 'Hitung juga kamar untuk anak atau tamu nanti.', isi: () => angka('lantai', 'Lantai', 1, 2, 1, 'lantai') + angka('kamar', 'Kamar tidur', 1, 8, 1, 'kamar') + angka('mandi', 'Kamar mandi', 1, 6, 1, 'kamar') },
   { judul: 'Apa yang ada di keseharianmu?', bantu: 'Pilih sebanyak yang cocok. Ini yang membuat rumahmu tidak sama dengan rumah orang.', isi: (b) => `<div class="pilihan">${KEBIASAAN.map((t, i) => `<label><input type="checkbox" id="keb${i}" data-k="kebiasaan" value="${t}"${b.kebiasaan.includes(t) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div><label class="kolom" for="cerita">Ada cerita lain?<textarea id="cerita" data-k="cerita" rows="3" placeholder="Misalnya: ibu susah naik tangga, jadi kamarnya di bawah">${esc(b.cerita)}</textarea></label>` },
-  { judul: 'Mana yang paling kamu suka?', bantu: 'Lihat bentuk dan warnanya saja. Ukurannya sudah mengikuti tanahmu.', isi: (b) => `<div class="gaya">${GAYA.map(([id, n, k]) => `<label><input type="radio" name="gaya" id="g-${id}" data-k="gaya" value="${id}"${b.gaya === id ? ' checked' : ''}><span>${maketBrief({ ...b, gaya: id, tanpaUkuran: true })}<b>${n}</b><small>${k}</small></span></label>`).join('')}</div>` },
+  { judul: 'Mana yang paling kamu suka?', bantu: 'Lihat bentuk dan bahannya saja. Ukuran dan denahnya nanti mengikuti tanahmu.', isi: (b) => `<div class="gaya">${GAYA.map(([id, n, k]) => `<label><input type="radio" name="gaya" id="g-${id}" data-k="gaya" value="${id}"${b.gaya === id ? ' checked' : ''}><span><img src="${FOTO[id]}" alt=""><b>${n}</b><small>${k}</small></span></label>`).join('')}</div>` },
   { judul: 'Punya sketsa atau foto lokasi?', bantu: 'Coretan tangan di kertas pun sangat membantu. Boleh dilewati.', isi: (b) => `<label class="unggah" for="foto">${IK.foto}<b>Pilih foto</b><span>Maksimal 6 foto</span><input type="file" id="foto" accept="image/*" multiple></label><div class="fotos">${b.foto.map((f, i) => `<div><img src="${f}" alt="Foto ${i + 1}"><button type="button" class="bulat" data-a="buang-foto" data-v="${i}" aria-label="Hapus foto ${i + 1}">${IK.tutup}</button></div>`).join('')}</div>` },
   { judul: 'Berapa dana untuk membangun?', bantu: 'Supaya rancangannya masuk akal untuk dibangun. Ini bukan biaya jasa desain.', isi: () => pilihan('budget', BUDGET) },
   { judul: 'Pilih paket, lalu ke mana kabarnya dikirim?', bantu: 'Harga contoh. Kamu bisa ganti paket sebelum mengirim.', isi: (b) => `<div class="pilih-paket">${PAKET.map((q) => `<label><input type="radio" name="paket" id="p-${q.id}" data-k="paket" value="${q.id}"${b.paket === q.id ? ' checked' : ''}><span><b>${q.nama}</b><em>${rp(q.harga)}</em><small>${q.revisi} kali revisi, draf pertama ${q.hari} hari kerja</small></span></label>`).join('')}</div><label class="kolom" for="nama">Nama<input id="nama" data-k="nama" autocomplete="name" value="${esc(b.nama)}"></label><label class="kolom" for="wa">Nomor WhatsApp<input id="wa" data-k="wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812 3456 7890" value="${esc(b.wa)}"></label>` },
@@ -135,7 +140,8 @@ function ubahAngka(k, v) {
   S.brief[k] = Math.min(max, Math.max(min, Math.round(v * 100) / 100)); el.value = m(S.brief[k]); gambarIso();
 }
 const ukIso = () => (innerWidth > 820 ? { lebarSvg: 620, tinggi: 520 } : { lebarSvg: 380, tinggi: 190 });
-const gambarIso = () => { simpan(); const e = document.getElementById('iso'); if (e) e.innerHTML = maketBrief(S.brief, ukIso()); };
+const sampingBrief = () => (S.langkah === 3 && S.brief.gaya ? `<img src="${FOTO[S.brief.gaya]}" alt="Rumah gaya ${GAYA.find((g) => g[0] === S.brief.gaya)[1]}">` : maketBrief(S.brief, ukIso()));
+const gambarIso = () => { simpan(); const e = document.getElementById('iso'); if (e) e.innerHTML = sampingBrief(); };
 
 // ---------- layar 3D ----------
 function layar3D(o, bebas) {
@@ -267,6 +273,7 @@ function buka() {
     if (!/WebGL/i.test(e.message)) throw e;
     const w = $('#maket') || $('#p3'); if (w) w.innerHTML = '<p class="tanpa3d">Browser ini belum bisa menampilkan 3D. Coba buka di Chrome atau Safari terbaru.</p>';
   }
+  self.DK_VIEWER = viewer; // dipakai tes untuk menunggu gambar selesai
   scrollTo(0, r === terakhir && r !== 'brief' ? geser : 0); terakhir = r;
 }
 addEventListener('hashchange', buka);
