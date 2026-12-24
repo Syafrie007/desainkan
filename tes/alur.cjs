@@ -20,7 +20,7 @@ const url = 'file://' + path.join(__dirname, '../dist/index.html');
       await p.fill('#lebar', '8,5'); await a('maju'); await foto('brief-ruang');
       await a('tambah', '1'); await a('maju');
       await p.click('text=Mobil'); await foto('brief-kebiasaan'); await p.reload(); cek(await p.isChecked('#keb3'), 'jawaban tersimpan setelah muat ulang');
-      await a('maju'); await p.click('text=Industrial'); await foto('brief-gaya'); await a('maju');
+      await a('maju'); for (const g of ['Tropis', 'Minimalis', 'Jawa klasik', 'Industrial']) { await p.click('text=' + g); if (n === 'desktop') await foto('gaya-' + g.split(' ')[0]); } await foto('brief-gaya'); await a('maju');
       await p.setInputFiles('#foto', { name: 'sketsa.png', mimeType: 'image/png', buffer: await p.screenshot() }); await p.waitForSelector('.fotos img'); await a('maju');
       await p.click('text=Rp400–700 juta'); await a('maju'); await a('maju'); cek((await p.textContent('#salah')).includes('nama'), 'nama wajib');
       await p.fill('#nama', 'Budi <b>'); await p.fill('#wa', '123'); await a('maju'); cek((await p.textContent('#salah')).includes('WhatsApp'), 'wa dicek');

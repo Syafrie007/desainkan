@@ -13,6 +13,11 @@ const v1 = {
   nama: 'Rumah contoh 8,5 × 8,5 m',
   lebar: 8.5, panjang: 8.5, tinggiDinding: 3, antarLantai: 3.2, tebalDinding: 0.12,
   tanah: { x: -0.4, z: -0.8, w: 9.9, d: 12.6 },
+  taman: [
+    { jenis: 'rumput', x: -0.4, z: 8.7, w: 3.2, d: 3.1 }, { jenis: 'rumput', x: 7.4, z: 10, w: 2.1, d: 1.8 },
+    { jenis: 'paving', x: 5.2, z: 9.95, w: 1.8, d: 1.85 }, { jenis: 'bata', x: 3, z: 9.95, w: 2.1, d: 1.85 },
+    { jenis: 'pohon', x: 0.7, z: 10.6, r: 0.8 }, { jenis: 'semak', x: 2.2, z: 11.2 }, { jenis: 'semak', x: 2.35, z: 10.5, r: 0.24 }, { jenis: 'semak', x: 8.9, z: 11.2, r: 0.34 }, { jenis: 'semak', x: 8.2, z: 11.3, r: 0.24 },
+  ],
   atap: { jenis: 'limas', sudut: 25, teritis: 0.8 },
   tangga: { dariLantai: 0, x: 0.06, w: 0.86, zBawah: 4.95, zAtas: 0.9, anak: 17 },
   tiang: [[3.12, 9.75], [5.7, 9.75], [8.38, 9.75]],

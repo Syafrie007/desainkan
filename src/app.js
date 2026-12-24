@@ -25,7 +25,7 @@ const IK = {
 
 function kabar(t) { const e = document.getElementById('kabar'); e.textContent = t; e.classList.add('ada'); clearTimeout(kabar.t); kabar.t = setTimeout(() => e.classList.remove('ada'), 3600); }
 
-const kepala = (kini) => `<header class="kepala"><a class="logo" href="#beranda">desainkan</a><nav aria-label="Menu utama">${[['beranda', 'Beranda', IK.rumah], ['pesanan', 'Pesanan', IK.paket], ['tim', 'Sisi tim', IK.tim]].map(([h, n, i]) => `<a href="#${h}"${kini === h ? ' aria-current="page"' : ''}>${i}<span>${n}</span></a>`).join('')}</nav></header>`;
+const kepala = (kini) => `<header class="kepala"><a class="logo" href="#beranda"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2453b4"/><path d="M6 17l10-8 10 8v9H6z" fill="#fff"/><path d="M16 16v7" stroke="#172440" stroke-width="1.8"/><circle cx="16" cy="15.5" r="4" fill="#ffc933" stroke="#172440" stroke-width="1.6"/></svg>desainkan</a><nav aria-label="Menu utama">${[['beranda', 'Beranda', IK.rumah], ['pesanan', 'Pesanan', IK.paket], ['tim', 'Sisi tim', IK.tim]].map(([h, n, i]) => `<a href="#${h}"${kini === h ? ' aria-current="page"' : ''}>${i}<span>${n}</span></a>`).join('')}</nav></header>`;
 const kakiHal = `<footer class="kaki"><p>Desainkan membuat desain konsep. Gambar kerja untuk izin PBG dan hitungan struktur tetap dibuat arsitek atau insinyur berizin.</p><p class="kecil">Prototipe. Nama, pesanan, dan harga di sini contoh. Data hanya tersimpan di browser ini, dan WhatsApp belum terhubung. <button class="teks" data-a="ulang">Kembalikan ke data contoh</button></p></footer>`;
 
 const LAYAR = {
@@ -36,9 +36,9 @@ const LAYAR = {
       <div class="baris"><a class="btn kuning" href="#brief">${adaDraf ? 'Lanjutkan ceritamu' : 'Ceritakan rumahmu'}</a><a class="btn garis" href="#jelajah">Masuk ke rumah contoh</a></div></div>
       <div class="hero-maket" id="maket" role="img" aria-label="Maket 3D rumah contoh dua lantai, bisa diputar"></div></section>
     <section class="isi"><h2>Dari cerita sampai jadi rumah 3D</h2><ol class="alur">
-      <li><div class="gbr">${maketBrief({ ...briefKosong(), lebar: 8, panjang: 13, lantai: 1, kebiasaan: ['Mobil'], tanpaUkuran: true })}</div><h3>Kamu bercerita</h3><p>Delapan pertanyaan bergambar, sekitar lima menit. Boleh berhenti dan lanjut besok.</p></li>
-      <li><div class="gbr">${denah(versiRumah(1), 1, { ukuran: false })}</div><h3>Tim merancang</h3><p>Tim kami merancang dan memeriksa tiap ruang. Kemajuannya kelihatan seperti melacak paket.</p></li>
-      <li><div class="gbr">${denah(versiRumah(1), 1, { ukuran: false, jarum: aktifContoh() })}</div><h3>Kamu tancapkan jarum</h3><p>Ada yang kurang pas? Ketuk bagiannya di rumah 3D, tulis maunya, kirim.</p></li></ol></section>
+      <li><div class="gbr alas">${maketBrief({ ...briefKosong(), lebar: 8, panjang: 13, lantai: 1, kebiasaan: ['Mobil'], tanpaUkuran: true })}</div><h3>Kamu bercerita</h3><p>Delapan pertanyaan bergambar, sekitar lima menit. Boleh berhenti dan lanjut besok.</p></li>
+      <li><div class="gbr alas">${denah(versiRumah(1), 1, { ukuran: false })}</div><h3>Tim merancang</h3><p>Tim kami merancang dan memeriksa tiap ruang. Kemajuannya kelihatan seperti melacak paket.</p></li>
+      <li><div class="gbr alas dekat">${denah(versiRumah(1), 1, { ukuran: false, jarum: aktifContoh(), bingkai: "-.3 5.5 4.9 3.7" })}<p>Jendelanya kekecilan, kamar jadi gelap</p></div><h3>Kamu tancapkan jarum</h3><p>Ada yang kurang pas? Ketuk bagiannya di rumah 3D, tulis maunya, kirim.</p></li></ol></section>
     <section class="isi" id="paket"><h2>Harga jelas dari awal</h2><div class="paket">${PAKET.map((q) => `<article${q.saran ? ' class="saran"' : ''}><h3>${q.nama}</h3><p class="harga">${rp(q.harga)}</p><p class="syarat">${q.revisi} kali revisi, draf pertama ${q.hari} hari kerja</p><ul>${q.isi.map((t) => `<li>${IK.cek}${t}</li>`).join('')}</ul><button class="btn ${q.saran ? 'kuning' : 'tinta'}" data-a="pilih-paket" data-v="${q.id}">Pilih ${q.nama}</button></article>`).join('')}</div><p class="kecil">Harga contoh, belum final.</p></section>
     </main>` + kakiHal;
     viewer = buatViewer($('#maket'), { rumah: versiRumah(2), putar: true, gulir: true });
@@ -47,7 +47,7 @@ const LAYAR = {
   brief() {
     const b = S.brief, n = S.langkah, akhir = LANGKAH.length - 1, L = LANGKAH[n];
     app.innerHTML = `<div class="tanya"><header class="kepala-t"><button class="bulat" data-a="mundur" aria-label="${n ? 'Pertanyaan sebelumnya' : 'Kembali ke beranda'}">${IK.balik}</button><div class="ukur" role="progressbar" aria-label="Kemajuan" aria-valuemin="1" aria-valuemax="${akhir + 1}" aria-valuenow="${n + 1}"><i style="width:${((n + 1) / (akhir + 1)) * 100}%"></i></div><span>${n + 1} dari ${akhir + 1}</span></header>
-    <div class="tanya-isi"><aside class="alas" id="iso">${maketBrief(b)}</aside><main><h1>${L.judul}</h1><p class="bantu">${L.bantu}</p><form id="f" novalidate>${L.isi(b)}</form></main></div>
+    <div class="tanya-isi"><aside class="alas" id="iso">${maketBrief(b, ukIso())}</aside><main><h1>${L.judul}</h1><p class="bantu">${L.bantu}</p><form id="f" novalidate>${L.isi(b)}</form></main></div>
     <footer class="kaki-t"><span class="kecil" id="salah" role="alert">Jawaban tersimpan otomatis</span><button class="btn kuning" data-a="maju">${n === akhir ? 'Kirim ke tim' : 'Lanjut'}</button></footer></div>`;
   },
 
@@ -66,11 +66,12 @@ const LAYAR = {
     const ket = { 0: tgl(o.masuk), 1: 'Paket ' + q.nama, 2: o.versi ? `Draf ${o.versi}` : '', 3: terkirim.length ? `${terkirim.length} catatan dikirim` : '', 4: '' };
     app.innerHTML = kepala('pesanan') + `<main class="isi pesanan">
       <div class="atas"><div><h1>${info[0]}</h1><p>${info[1]}</p></div>${S.pesanan.filter((x) => !x.contoh).length ? `<label class="pilih">Pesanan<select id="ganti" data-c="ganti">${S.pesanan.filter((x) => !x.contoh || x.id === 'DK-014').map((x) => `<option value="${x.id}"${x === o ? ' selected' : ''}>${x.id}, ${esc(x.brief.nama)}</option>`).join('')}</select></label>` : ''}</div>
-      <div class="dua"><div class="kartu-draf alas">${o.versi ? denah(versiRumah(o.versi), versiRumah(o.versi).lantai.length - 1, { ukuran: false, jarum: o.catatan.filter((c) => c.versi === o.versi) }) : maketBrief(o.brief)}
+      <div class="dua"><div class="kartu-draf alas">${o.versi ? '<div class="maket" id="maket" role="img" aria-label="Maket 3D rumahmu, bisa diputar"></div>' : maketBrief(o.brief)}
         <div class="baris">${o.status === 4 ? '<a class="btn kuning" href="#hasil">Buka hasil akhir</a>' : o.versi ? `<a class="btn kuning" href="#draf">Masuk ke draf ${o.versi}</a>` : ''}${o.versi > 1 ? '<a class="btn garis" href="#banding">Bandingkan versi</a>' : ''}</div></div>
       <div><ol class="lacak">${urut.map((i) => `<li class="${i === o.status ? 'kini' : lewat(i) ? 'lewat' : ''}"${i === o.status ? ' aria-current="step"' : ''}><i>${lewat(i) || o.status === 4 ? IK.cek : ''}</i><div><b>${TAHAP[i]}</b>${(lewat(i) || i === o.status) && ket[i] ? `<span>${ket[i]}</span>` : ''}</div></li>`).join('')}</ol>
       <p class="wa">Setiap tahap berganti, kabarnya dikirim ke WhatsApp ${esc(o.brief.wa)}.</p></div></div>
       <details class="lipat"><summary>Brief yang kamu kirim</summary>${ringkas(o.brief)}</details></main>` + kakiHal;
+    if (o.versi) viewer = buatViewer($('#maket'), { rumah: versiRumah(o.versi), gulir: true });
   },
 
   draf() { layar3D(aktif(), false); },
@@ -87,10 +88,11 @@ const LAYAR = {
   hasil() {
     const o = aktif(); if (o.status !== 4) return pergi('pesanan');
     const r = versiRumah(o.versi), q = o.brief.paket;
-    app.innerHTML = kepala('pesanan') + `<main class="isi hasil"><h1>Rumah ${esc(o.brief.nama)}</h1><p>Tunjukkan ke keluarga dan tukang. Semua bisa dibuka tanpa memasang aplikasi.</p>
-      <div class="baris"><a class="btn kuning" href="#jelajah">Masuk ke rumah 3D</a><button class="btn tinta" data-a="salin">Salin link rumah</button></div>
-      <h2>Denah</h2><div class="sanding">${r.lantai.map((l, i) => `<figure><figcaption>${l.nama}</figcaption>${denah(r, i)}</figure>`).join('')}</div>
-      <h2>Volume pekerjaan</h2><p>Dihitung dari model 3D. ${q === 'konsep' ? 'Rencana biaya tidak termasuk paket Konsep 3D.' : 'Tim memakai angka ini untuk menyusun RAB.'}</p><dl class="vol">${volume(r).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></main>` + kakiHal;
+    app.innerHTML = kepala('pesanan') + `<main><section class="hero alas"><div class="hero-teks"><h1>Rumah ${esc(o.brief.nama)}</h1><p>Tunjukkan ke keluarga dan tukang. Semua bisa dibuka tanpa memasang aplikasi.</p>
+      <div class="baris"><a class="btn kuning" href="#jelajah">Masuk ke rumah 3D</a><button class="btn garis" data-a="salin">Salin link rumah</button></div></div><div class="hero-maket" id="maket" role="img" aria-label="Maket 3D rumah, bisa diputar"></div></section>
+      <div class="isi hasil"><h2>Denah</h2><div class="sanding">${r.lantai.map((l, i) => `<figure><figcaption>${l.nama}</figcaption>${denah(r, i)}</figure>`).join('')}</div>
+      <h2>Volume pekerjaan</h2><p>Dihitung dari model 3D. ${q === 'konsep' ? 'Rencana biaya tidak termasuk paket Konsep 3D.' : 'Tim memakai angka ini untuk menyusun RAB.'}</p><dl class="vol">${volume(r).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div></main>` + kakiHal;
+    viewer = buatViewer($('#maket'), { rumah: r, putar: true, gulir: true });
   },
 
   tim() {
@@ -101,7 +103,7 @@ const LAYAR = {
     }).join('')}</section><section class="rinci">${o ? rinci(o) : '<p class="kosong">Pilih pesanan untuk melihat brief dan catatan revisinya.</p>'}</section></main>`;
   },
 };
-const aktifContoh = () => [{ no: 1, lantai: 1, pos: [1.4, 4, 8.2] }, { no: 2, lantai: 1, pos: [4.1, 3, 5.8] }];
+const aktifContoh = () => [{ no: 1, lantai: 1, pos: [1.4, 4, 8.2] }];
 
 const ringkas = (b) => `<dl class="ringkas">${[
   ['Tanah', `${m(b.lebar)} × ${m(b.panjang)} m, ${b.posisi.toLowerCase()}`, 0], ['Rumah', `${b.lantai} lantai, ${b.kamar} kamar tidur, ${b.mandi} kamar mandi`, 1], ['Kebiasaan', [b.kebiasaan.join(', '), b.cerita].filter(Boolean).join('. ') || 'Belum diisi', 2],
@@ -132,7 +134,8 @@ function ubahAngka(k, v) {
   const el = document.getElementById(k), min = +el.dataset.min, max = +el.dataset.max;
   S.brief[k] = Math.min(max, Math.max(min, Math.round(v * 100) / 100)); el.value = m(S.brief[k]); gambarIso();
 }
-const gambarIso = () => { simpan(); const e = document.getElementById('iso'); if (e) e.innerHTML = maketBrief(S.brief); };
+const ukIso = () => (innerWidth > 820 ? { lebarSvg: 620, tinggi: 520 } : { lebarSvg: 380, tinggi: 190 });
+const gambarIso = () => { simpan(); const e = document.getElementById('iso'); if (e) e.innerHTML = maketBrief(S.brief, ukIso()); };
 
 // ---------- layar 3D ----------
 function layar3D(o, bebas) {
@@ -143,11 +146,10 @@ function layar3D(o, bebas) {
   const cat = () => (bebas ? [] : o.catatan.filter((c) => c.versi === versi));
   UI = { ...UI, tandai: false, baru: null };
   app.innerHTML = `<div class="d3"><header><a class="bulat" href="#${bebas ? (sewaktu.status === 4 ? 'hasil' : 'beranda') : 'pesanan'}" aria-label="Kembali">${IK.balik}</a><h1>${bebas ? 'Rumah contoh' : `Draf ${versi}`}</h1>${!bebas && o.versi > 1 ? `<div class="segmen kcl" role="group" aria-label="Versi">${Array.from({ length: o.versi }, (_, i) => `<button data-a="versi" data-v="${i + 1}" aria-pressed="${versi === i + 1}">Draf ${i + 1}</button>`).join('')}</div>` : ''}</header>
-    <div class="panggung alas" id="p3"><div id="jarum"></div><p class="petunjuk" id="petunjuk"></p></div>
-    <div class="kendali"><div class="segmen" role="group" aria-label="Bagian rumah">${[['utuh', 'Rumah utuh'], ...r.lantai.map((l, i) => [i, l.nama]).reverse()].map(([v, n]) => `<button data-a="lantai" data-v="${v}">${n}</button>`).join('')}</div>
-      <div class="segmen" role="group" aria-label="Cara melihat">${[['maket', 'Maket'], ['atas', 'Dari atas'], ['masuk', 'Masuk']].map(([v, n]) => `<button data-a="mode" data-v="${v}">${n}</button>`).join('')}</div>
+    <div class="panggung alas" id="p3"><div id="jarum"></div><div class="lift" role="group" aria-label="Bagian rumah">${[['utuh', 'Utuh', 'Rumah utuh'], ...r.lantai.map((l, i) => [i, 'Lt ' + (i + 1), l.nama]).reverse()].map(([v, n, a]) => `<button data-a="lantai" data-v="${v}" aria-label="${a}">${n}</button>`).join('')}</div><p class="petunjuk" id="petunjuk"></p></div>
+    <div class="kendali"><div class="segmen" role="group" aria-label="Cara melihat">${[['maket', 'Maket'], ['atas', 'Dari atas'], ['masuk', 'Masuk']].map(([v, n]) => `<button data-a="mode" data-v="${v}">${n}</button>`).join('')}</div>
       <div class="ruangan" id="ruangan"></div></div>
-    ${bebas ? '<div class="aksi"><a class="btn kuning" href="#brief">Ceritakan rumahmu</a></div>' : `<aside class="catatan" id="catatan"></aside>`}</div>`;
+    ${bebas ? `<aside class="catatan bebas"><div class="daftar">${r.lantai.map((l, i) => `<h2>${l.nama}</h2>${l.ruang.map((q) => `<button class="ruang-b" data-a="masuki" data-l="${i}" data-v="${q.id}"><span>${esc(q.nama)}</span><span>${m(q.w)} × ${m(q.d)} m</span></button>`).join('')}`).reverse().join('')}</div><div class="aksi"><a class="btn kuning" href="#brief">Ceritakan rumahmu</a></div></aside>` : `<aside class="catatan" id="catatan"></aside>`}</div>`;
   let jm = [];
   const taruh = (pos) => { for (const p of pos) { const e = document.getElementById('j-' + p.id); if (e) { e.style.transform = `translate(${p.x}px,${p.y}px)`; e.hidden = !p.tampak; } } };
   const segar = () => {
@@ -166,7 +168,7 @@ function layar3D(o, bebas) {
     if (UI.baru) {
       C.innerHTML = `<form id="f-catat"><label class="kolom" for="isi-catat">Apa yang mau diubah di ${esc(UI.baru.ruang)}?<textarea id="isi-catat" rows="3" placeholder="Misalnya: jendelanya kurang besar">${esc(UI.baru.teks)}</textarea></label><div class="baris"><button class="btn kuning">Simpan catatan</button><button type="button" class="btn polos" data-a="batal-catat">Batal</button></div></form>`;
       $('#isi-catat').focus({ preventScroll: true });
-    } else C.innerHTML = `<div class="daftar">${cat().length ? cat().map((c) => `<div class="butir${UI.sorot === c.id ? ' sorot' : ''}"><button class="ke" data-a="lihat" data-v="${c.id}"><i class="no ${c.status}">${c.no}</i><span><b>${esc(c.ruang)}</b>${esc(c.teks)}${c.balasan ? `<small>Tim: ${esc(c.balasan)}</small>` : ''}</span></button>${c.status === 'konsep' ? `<button class="bulat" data-a="hapus-catat" data-v="${c.id}" aria-label="Hapus catatan ${c.no}">${IK.tutup}</button>` : ''}</div>`).join('') : `<p>${bisa ? 'Belum ada catatan. Kalau ada yang kurang pas, tancapkan jarum di bagian itu.' : 'Tidak ada catatan di draf ini.'}</p>`}</div>
+    } else C.innerHTML = `<div class="daftar">${cat().length ? cat().map((c) => `<div class="butir${UI.sorot === c.id ? ' sorot' : ''}"><button class="ke" data-a="lihat" data-v="${c.id}"><i class="no ${c.status}">${c.no}</i><span><b>${esc(c.ruang)}</b>${esc(c.teks)}${c.balasan ? `<small>Tim: ${esc(c.balasan)}</small>` : ''}</span></button>${c.status === 'konsep' ? `<button class="bulat" data-a="hapus-catat" data-v="${c.id}" aria-label="Hapus catatan ${c.no}">${IK.tutup}</button>` : ''}</div>`).join('') : `<p>${bisa ? 'Ada yang kurang pas? Tancapkan jarum di situ.' : 'Tidak ada catatan di draf ini.'}</p>`}</div>
       ${bisa ? `<div class="aksi"><button class="btn ${UI.tandai || baru.length ? 'polos' : 'kuning'}" data-a="tandai">${UI.tandai ? 'Batal menandai' : IK.jarum + 'Tancapkan jarum'}</button>${baru.length ? `<button class="btn kuning" data-a="kirim-revisi">Kirim ${baru.length} catatan</button>` : '<button class="btn polos" data-a="setuju">Setujui desain</button>'}</div>` : `<p class="kecil">${selesai ? 'Desain ini sudah disetujui.' : versi < o.versi ? 'Ini draf lama. Catatan baru ditulis di draf terbaru.' : 'Catatan sudah di tangan tim. Kamu bisa menandai lagi di draf berikutnya.'}</p>`}`;
   };
   viewer = buatViewer($('#p3'), {
@@ -207,6 +209,7 @@ const A = {
   lantai(v) { viewer.atur({ lantai: v === 'utuh' ? v : +v, ruang: null, ...(v === 'utuh' && viewer.keadaan.mode === 'masuk' ? { mode: 'maket' } : {}) }); UI.segar(); },
   mode(v) { viewer.atur({ mode: v, ...(v === 'atas' && viewer.keadaan.lantai === 'utuh' ? { lantai: versiRumah(1).lantai.length - 1 } : {}) }); UI.segar(); },
   ruang(v) { viewer.atur({ mode: 'masuk', ruang: v }); UI.segar(); $(`[data-a=ruang][data-v="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); },
+  masuki(v, el) { viewer.atur({ mode: 'masuk', lantai: +el.dataset.l, ruang: v }); UI.segar(); $(`#ruangan [data-v="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }); },
   versi(v) { UI.versi = +v; buka(); },
   tandai() { UI.tandai = !UI.tandai; UI.sorot = null; if (UI.tandai && viewer.keadaan.lantai === 'utuh') viewer.atur({ lantai: versiRumah(1).lantai.length - 1 }); UI.segar(); },
   'batal-catat'() { UI.baru = null; UI.segar(); },
@@ -216,14 +219,14 @@ const A = {
     const o = UI.o; if (o.sisa < 1) return kabar('Jatah revisi sudah habis. Hubungi tim untuk menambah.');
     o.catatan.forEach((c) => { if (c.status === 'konsep') c.status = 'dikirim'; }); o.status = 3; o.sisa--; o.tenggat = tambahHari(Date.now(), 3); simpan(); pergi('pesanan'); kabar('Catatan terkirim ke tim');
   },
-  setuju(v, el) { if (!UI.yakin) { UI.yakin = true; el.textContent = 'Ya, setujui'; return kabar('Setelah disetujui, desain tidak bisa direvisi lagi'); } UI.yakin = false; UI.o.status = 4; simpan(); pergi('hasil'); },
+  setuju(v, el) { if (!UI.yakin) { UI.yakin = true; el.textContent = 'Ya, setujui'; return kabar('Setelah disetujui, desain tidak bisa direvisi lagi'); } UI.yakin = false; document.getElementById('kabar').classList.remove('ada'); UI.o.status = 4; simpan(); pergi('hasil'); },
   salin() { const u = location.href.split('#')[0] + '#jelajah'; Promise.resolve(navigator.clipboard?.writeText(u)).then(() => kabar(navigator.clipboard ? 'Link disalin' : u), () => kabar(u)); },
   buka(v) { timPilih = v; buka(); scrollTo(0, 0); },
   'tutup-rinci'() { timPilih = null; buka(); },
   mulai(v) { const o = cariPes(v); o.status = 1; simpan(); buka(); kabar('Klien melihat status: sedang dikerjakan'); },
   'kirim-draf'(v) { const o = cariPes(v); o.versi++; o.status = 2; if (!o.contoh || v === 'DK-014') S.aktif = v; UI = {}; simpan(); buka(); kabar(`Draf ${o.versi} terkirim`); },
 };
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (b.dataset.a !== 'setuju') UI.yakin = false; A[b.dataset.a]?.(b.dataset.v, b); });
+document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) document.getElementById('kabar').classList.remove('ada'); const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (b.dataset.a !== 'setuju') UI.yakin = false; A[b.dataset.a]?.(b.dataset.v, b); });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   if (e.target.id === 'f') return A.maju();
