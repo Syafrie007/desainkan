@@ -20,7 +20,7 @@ if JN == 'katalog':
         if HANYA and q['pilih'] not in HANYA: continue
         pt = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box if abs((o.matrix_world @ Vector(o.bound_box[0])).x - q['x']) < 1.9]
         if not pt: print('kosong', q['pilih']); continue
-        lo, hi = [Vector([f(p[i] for p in pt) for i in range(3)]) for f in (min, max)]; pu = (lo + hi) / 2; r = (hi - lo).length / 2; m = Vector((pu.x, pu.z, -pu.y)); a = Vector((.55, .1, -1) if q['jenis'] in ('lukisan', 'layar') else (.55, .5, 1) if q['jenis'] == 'kloset' else (.55, 1.1, -1) if q['jenis'] == 'karpet' else (.55, .42, -1)).normalized()
+        lo, hi = [Vector([f(p[i] for p in pt) for i in range(3)]) for f in (min, max)]; pu = (lo + hi) / 2; r = (hi - lo).length / 2; m = Vector((pu.x, pu.z, -pu.y)); a = Vector((.55, .1, -1) if q['jenis'] in ('lukisan', 'layar') else (.55, .5, 1) if q['jenis'] in ('kloset', 'kulkas', 'mesincuci', 'motor') else (.55, 1.1, -1) if q['jenis'] == 'karpet' else (.55, .42, -1)).normalized()
         bidik(m + a * r * (4.5 if hi.z - lo.z > 1.3 * r else 4.1), m, 34); jepret(f'{AKAR}/aset/katalog/{q["pilih"]}.webp', 300, 240, .3)
 else:
     if JN == 'gaya':

@@ -10,9 +10,11 @@ Jasa desain konsep rumah untuk orang awam. Klien bercerita, tim merancang, hasil
 | Klien | Brief | 8 langkah, maket kecil ikut berubah, tersimpan otomatis |
 | Klien | Pesanan | Status ala lacak paket, sisa revisi, perkiraan tanggal |
 | Klien | Draf 3D | Rumah utuh, per lantai, dari atas, masuk ruangan, jarum revisi, ganti barang dari katalog |
+| Klien | Sambutan dan tur | Saat draf pertama dibuka rumahnya terbangun lantai demi lantai, lalu klien diajak keliling. Tiap ruang disambungkan dengan cerita di brief |
 | Klien | Banding | Denah draf 1 dan 2 berdampingan, bagian yang berubah ditandai |
 | Klien | Hasil | Foto render tiap ruang, rumah 3D, denah berukuran, volume pekerjaan |
-| Tim | Antrean dan rincian | Tenggat, brief, catatan per titik, balasan, pemeriksaan otomatis, kirim draf |
+| Tim | Antrean | Dikelompokkan: giliran tim, menunggu klien, selesai. Tenggat mepet ditandai |
+| Tim | Rincian | Langkah kerja, catatan yang bisa dibuka di titik 3D-nya, balasan sekali ketuk, pesan WhatsApp siap salin, cerita tur yang sudah terisi, pemeriksaan otomatis, kirim draf |
 
 ## Keputusan teknis
 

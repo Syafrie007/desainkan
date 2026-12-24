@@ -253,17 +253,42 @@ export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = fa
   {
     const K = new Kumpulan(alias, atlas), A = rumah.atap, W = rumah.lebar, D = rumah.panjang, y0 = (rumah.lantai.length - 1) * FF + HD;
     const bidang = (m, p, uv) => { const g = new THREE.BufferGeometry(), id = p.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]; g.setAttribute('position', new THREE.Float32BufferAttribute(id.flatMap((k) => p[k]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(id.flatMap((k) => uv[k]), 2)); g.computeVertexNormals(); K.tambah(m, g, null, false); };
+    // Genteng keping demi keping di atas bidang atap p-q (tepi bawah) dan s-r (tepi atas). Baris bergeser setengah keping.
+    const rupa = { genteng: ['gentengBeton', 0.33, 0.34], gentengMerah: ['gentengTanah', 0.24, 0.3] }[alias.genteng || 'genteng'], dg = dadu(23);
+    const genteng = (p, q, r, s) => {
+      const P0 = V(...p), Q0 = V(...q), R0 = V(...r), S0 = V(...s), U = Q0.clone().sub(P0).normalize(), Nn = U.clone().cross(S0.clone().sub(P0)).normalize(); if (Nn.y < 0) Nn.negate();
+      const W0 = Nn.clone().cross(U).normalize(); if (W0.y < 0) W0.negate(); const L = R0.clone().sub(Q0).dot(W0), a1 = S0.clone().sub(P0).dot(U), b0 = Q0.clone().sub(P0).dot(U), b1 = R0.clone().sub(P0).dot(U), kanan = U.clone().cross(W0).dot(Nn) > 0;
+      if (!rupa) { for (let x = 0.4; x < b0; x += 0.45) { const v0 = 0, v1 = L; const g = new THREE.BoxGeometry(0.03, 0.05, v1 - v0); g.applyMatrix4(new THREE.Matrix4().makeBasis(U, Nn, U.clone().cross(Nn)).setPosition(P0.clone().addScaledVector(U, x).addScaledVector(W0, L / 2).addScaledVector(Nn, 0.02))); K.tambah('genteng', g); } return; }
+      const [nm, lb, tg] = rupa, ombak = nm === 'gentengTanah', n = ombak ? 6 : 1, isi = [0, 1, 2, 3].map(() => ({ p: [], n: [], u: [] }));
+      const titik = (x, v, h) => P0.clone().addScaledVector(U, x).addScaledVector(W0, v).addScaledVector(Nn, h);
+      for (let k = 0, v = -0.03; v < L - 0.03; k++, v += tg) {
+        const v1 = Math.min(v + tg * 1.12, L), f = Math.max(0, Math.min(1, (v + tg / 2) / L)), lo = a1 * f, hi = b0 + (b1 - b0) * f;
+        for (let x = lo - (ombak ? 0 : (k % 2) * lb * 0.5); x < hi - 0.01; x += lb) {
+          const xa = Math.max(lo, x) + 0.003, xb = Math.min(hi, x + lb) - 0.003; if (xb - xa < 0.02) continue; const t = isi[Math.floor(dg() * 4)], ang = 0.03 + dg() * 0.004, du = dg() * 2, dv = dg() * 2;
+          const lk = (z) => (ombak ? 0.034 * (0.5 - 0.5 * Math.cos(((z - x) / lb) * 2 * Math.PI)) : 0), nr = (z) => (ombak ? Nn.clone().addScaledVector(U, -((0.034 * Math.PI) / lb) * Math.sin(((z - x) / lb) * 2 * Math.PI)).normalize() : Nn);
+          const muka = (A4, N4, uv) => { for (const i of kanan ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { t.p.push(...A4[i].toArray()); t.n.push(...N4[i].toArray()); t.u.push(...uv[i]); } }, W1 = W0.clone().negate();
+          for (let i = 0; i < n; i++) {
+            const c = xa + ((xb - xa) * i) / n, d = xa + ((xb - xa) * (i + 1)) / n, a = titik(c, v, ang + lk(c)), b = titik(d, v, ang + lk(d)), e = titik(d, v1, 0.006 + lk(d)), g = titik(c, v1, 0.006 + lk(c));
+            muka([a, b, e, g], [nr(c), nr(d), nr(d), nr(c)], [[c + du, dv], [d + du, dv], [d + du, dv + v1 - v], [c + du, dv + v1 - v]]);
+            muka([titik(c, v, ombak ? ang + lk(c) - 0.016 : 0), titik(d, v, ombak ? ang + lk(d) - 0.016 : 0), b, a], [W1, W1, W1, W1], [[c + du, dv], [d + du, dv], [d + du, dv + 0.03], [c + du, dv + 0.03]]);
+          }
+        }
+      }
+      isi.forEach((t, i) => { if (!t.p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t.u, 2)); K.tambah(nm + i, g, null, false); });
+    };
+    // nok: genteng bubungan setengah tabung, bertumpuk sepanjang garis p-q
+    const nok = (p, q, rj) => { if (!rupa) return; const a = V(...p), b = V(...q), d = b.clone().sub(a), J = d.length(), n = Math.max(1, Math.round(J / 0.34)), at = d.clone().normalize(), sm = V(0, 1, 0).cross(at).normalize(), ts = at.clone().cross(sm).normalize(), kiri = sm.clone().negate(); for (let k = 0; k < n; k++) { const g = new THREE.CylinderGeometry(rj * 0.94, rj * 1.06, (J / n) * 1.1, 12, 1, false, -Math.PI / 2, Math.PI); g.applyMatrix4(new THREE.Matrix4().makeBasis(kiri, at, ts)); g.translate(...a.clone().addScaledVector(at, (J / n) * (k + 0.5)).toArray()); K.tambah(rupa[0] + (k % 4), g); } };
     if (A.jenis !== 'datar') K.balok('plester', 0, y0, 0, W, 0.05, D);
     if (A.jenis === 'pelana') {
       const px = A.puncakX, n = A.naik, zb = -A.belakang, zf = D + A.depan, tb = 0.17;
       for (const [xe, s] of [[-A.samping, 1], [W + A.samping, -1]]) {
         const kj = n / (s > 0 ? px : W - px), ye = y0 - kj * A.samping, yp = y0 + n, L = Math.hypot(px - xe, yp - ye), P = zf - zb, nx = (-(yp - ye) * s) / L * tb, ny = (Math.abs(px - xe) / L) * tb, up = tb / (Math.abs(px - xe) / L);
         const a = [xe, ye, zb], b = [xe, ye, zf], c = [px, yp, zf], d = [px, yp, zb], a2 = [xe + nx, ye + ny, zb], b2 = [xe + nx, ye + ny, zf], c2 = [px, yp + up, zf], d2 = [px, yp + up, zb], bal = (q) => (s > 0 ? q : [...q].reverse());
-        bidang('genteng', bal([a2, b2, c2, d2]), bal([[0, 0], [P, 0], [P, L], [0, L]])); bidang('papan', bal([d, c, b, a]), bal([[0, L], [P, L], [P, 0], [0, 0]].map(([u, v]) => [v, u])));
+        bidang('genteng', bal([a2, b2, c2, d2]), bal([[0, 0], [P, 0], [P, L], [0, L]])); genteng(a2, b2, c2, d2); bidang('papan', bal([d, c, b, a]), bal([[0, L], [P, L], [P, 0], [0, 0]].map(([u, v]) => [v, u])));
         const uk = [[0, 0], [1, 0], [1, 0.2], [0, 0.2]]; bidang('kusen', bal([a, b, b2, a2]), uk); bidang('kusen', bal([b, c, c2, b2]), uk); bidang('kusen', bal([d, a, a2, d2]), uk);
         K.balok('kusen', s > 0 ? xe - 0.1 : xe, ye + 0.02, zb, 0.1, 0.11, P);
       }
-      K.balok('kusen', px - 0.09, y0 + n + 0.16, zb, 0.18, 0.05, zf - zb, 0.02);
+      K.balok('kusen', px - 0.09, y0 + n + 0.16, zb, 0.18, 0.05, zf - zb, 0.02); nok([px, y0 + n + 0.14, zb], [px, y0 + n + 0.14, zf], 0.125);
       for (const [z, m, s] of [[D + T / 2, 'segitiga', 1], [-T / 2, 'plester', -1]]) { const p = [[-T / 2, y0, z], [W + T / 2, y0, z], [px, y0 + n, z]], u = p.map((q) => [q[0], q[1]]); bidang(m, s > 0 ? p : p.reverse(), s > 0 ? u : u.reverse()); }
       if (A.kisi) for (let x = 0.35; x < W; x += 0.32) { const h = x < px ? (n * x) / px : (n * (W - x)) / (W - px); K.balok('papan', x - 0.02, y0, D + T / 2, 0.04, h, 0.05); }
     } else if (A.jenis === 'datar') {
@@ -276,8 +301,9 @@ export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = fa
       for (const [masuk, kj] of A.tingkat) {
         const i = Math.min(masuk, (a[2] - a[0]) / 2, (a[3] - a[1]) / 2), h = i * kj, b = [a[0] + i, a[1] + i, a[2] - i, a[3] - i], yy = y + 0.12, L = Math.hypot(i, h);
         const S = [[[a[0], a[3]], [a[2], a[3]], [b[2], b[3]], [b[0], b[3]], 0], [[a[2], a[3]], [a[2], a[1]], [b[2], b[1]], [b[2], b[3]], 1], [[a[2], a[1]], [a[0], a[1]], [b[0], b[1]], [b[2], b[1]], 0], [[a[0], a[1]], [a[0], a[3]], [b[0], b[3]], [b[0], b[1]], 1]];
+        for (const [p, q, r2, s2] of S) genteng([p[0], yy, p[1]], [q[0], yy, q[1]], [r2[0], yy + h, r2[1]], [s2[0], yy + h, s2[1]]);
         for (const [p, q, r2, s2, sb] of S) bidang('genteng', [[p[0], yy, p[1]], [q[0], yy, q[1]], [r2[0], yy + h, r2[1]], [s2[0], yy + h, s2[1]]], [[p[sb], 0], [q[sb], 0], [r2[sb], L], [s2[sb], L]]);
-        for (const [p, q] of [[[a[0], a[1]], [b[0], b[1]]], [[a[2], a[1]], [b[2], b[1]]], [[a[2], a[3]], [b[2], b[3]]], [[a[0], a[3]], [b[0], b[3]]]]) K.batang('genteng', V(p[0], yy + 0.02, p[1]), V(q[0], yy + h + 0.02, q[1]), 0.07, 0.07);
+        for (const [p, q] of [[[a[0], a[1]], [b[0], b[1]]], [[a[2], a[1]], [b[2], b[1]]], [[a[2], a[3]], [b[2], b[3]]], [[a[0], a[3]], [b[0], b[3]]]]) K.batang('genteng', V(p[0], yy + 0.02, p[1]), V(q[0], yy + h + 0.02, q[1]), 0.07, 0.07), nok([p[0], yy + 0.02, p[1]], [q[0], yy + h + 0.02, q[1]], 0.1);
         a = b; y = yy + h - 0.12;
       }
       K.batang('genteng', V(a[0], y + 0.15, a[1]), V(a[2] + 0.001, y + 0.15, a[3] + 0.001), 0.1, 0.1);
@@ -420,10 +446,13 @@ export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = fa
     const pm = new THREE.PMREMGenerator(renderer); ruangEnv = pm.fromCubemap(potret.texture); pm.dispose(); scene.environment = ruangEnv.texture; C.dkDalam.value = 1;
   }
   const warnaLangit = new THREE.Color(1.0, 1.08, 1.2);
+  let gerak = null; // animasi yang sedang berjalan: rumah terbangun atau menengok pelan
+  const lembut = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
   const N = 48; let n = 0, waktu = 0, lambat = false; const v = V(0, 0, 0);
   (function putaran(kini) {
     if (!hidup) return; requestAnimationFrame(putaran);
     if (!lebarK) return ukur();
+    gerak?.(kini);
     if (S.mode === 'masuk') cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); else ctl.update();
     if (kotor) {
       kotor = false; n = 0; potretRuang(); lihat(0, 0); arahSun(0, 0); langit.position.copy(langit.target.position).add(V(1.5, 32, 2)); gambar(rtDasar, 'dasar'); tampil(0);
@@ -453,6 +482,25 @@ export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = fa
     titik(id) { const b = barang.find((e) => e.q.id === id), c = new THREE.Box3().setFromObject(b.g).getCenter(V(0, 0, 0)); lihat(0, 0); cam.updateMatrixWorld(); c.project(cam); return [((c.x + 1) / 2) * wadah.clientWidth, ((1 - c.y) / 2) * wadah.clientHeight]; },
     sorot(id) { terpilih = id; tandaiBarang(); },
     atur(o) { Object.assign(S, o); if (S.mode === 'masuk' && S.lantai === 'utuh') S.lantai = 0; terapkan(); },
+    // Rumah terbangun: lantai demi lantai turun ke tempatnya, lalu atap, sambil kamera memutar.
+    bangun(usai) {
+      const bag = [...lt.map((l) => l.g), atap], jeda = 850, lama = 1300; let t0 = 0, t = 0; S.lantai = 'utuh'; S.mode = 'maket'; terapkan();
+      const tuju = cam.position.clone().sub(ctl.target), tegak = V(0, 1, 0), dasar = bag.map((g) => g.position.y), henti = () => { bag.forEach((g, i) => { g.position.y = dasar[i]; g.visible = true; }); gerak = null; ctl.enabled = S.mode !== 'masuk'; if (S.lantai === 'utuh') cam.position.copy(ctl.target).add(tuju); kotor = true; usai?.(); };
+      ctl.enabled = false; bag.forEach((g) => { g.visible = false; });
+      gerak = (kini) => {
+        if (muat.sisa && !t0) return; t += Math.min(100, kini - (t0 || kini)); t0 = kini; // langkah dibatasi supaya HP lambat tetap melihat geraknya
+        bag.forEach((g, i) => { const a = (t - 400 - i * jeda) / lama; g.visible = a > 0; g.position.y = dasar[i] + (1 - lembut(a)) * (i ? 4.5 : -0.6); });
+        cam.position.copy(ctl.target).add(tuju.clone().applyAxisAngle(tegak, (1 - lembut(t / (400 + bag.length * jeda + lama))) * -0.9)); kotor = true;
+        if (t > 400 + (bag.length - 1) * jeda + lama + 100) henti();
+      };
+      return henti;
+    },
+    // Masuk ruang lalu menengok pelan; berhenti begitu disentuh.
+    tengok(lantai, ruang, diam) {
+      gerak = null; this.atur({ mode: 'masuk', lantai, ruang }); if (diam) return; const y = S.yaw, lebar = 0.42; let t0 = 0; S.yaw = y - lebar;
+      gerak = (kini) => { if (turun) { gerak = null; return; } t0 ||= kini; const t = (kini - t0) / 4200, e = t * t * (3 - 2 * t); S.yaw = y - lebar * (1 - Math.min(1, e)); kotor = true; if (t >= 1) { S.yaw = y; gerak = null; } };
+    },
+    diam() { gerak = null; },
     jarum(daftar, cb) { jarum = daftar; onPos = cb; kotor = true; },
     hapus() {
       hidup = false; ro.disconnect(); ctl.dispose(); ruangEnv?.dispose(); potret.dispose(); model.traverse((o) => { if (!o.userData.pinjam) o.geometry?.dispose(); });
