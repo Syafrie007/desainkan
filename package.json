@@ -1,0 +1,14 @@
+{
+  "name": "desainkan",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && (node tes/alur.cjs hp & a=$!; node tes/alur.cjs desktop & b=$!; node tes/alur.cjs kecil & c=$!; wait $a && wait $b && wait $c)"
+  },
+  "devDependencies": {
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.160.1"
+  }
+}
