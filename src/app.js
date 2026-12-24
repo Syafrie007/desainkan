@@ -174,7 +174,7 @@ function layar3D(o, bebas) {
     app.querySelectorAll('[data-a=lantai]').forEach((b) => b.setAttribute('aria-pressed', String(k.lantai) === b.dataset.v));
     app.querySelectorAll('[data-a=mode]').forEach((b) => b.setAttribute('aria-pressed', k.mode === b.dataset.v));
     $('#ruangan').innerHTML = k.mode === 'masuk' ? r.lantai[k.lantai].ruang.map((q) => `<button data-a="ruang" data-v="${q.id}" aria-pressed="${q.id === k.ruang}">${esc(q.nama)}</button>`).join('') : '';
-    $('#petunjuk').textContent = UI.tandai ? 'Ketuk bagian yang mau diubah' : UI.barang ? '' : k.mode === 'masuk' ? (bolehTukar ? 'Geser untuk menengok, ketuk barang untuk ganti' : 'Geser untuk menengok') : bolehTukar && k.lantai !== 'utuh' ? 'Ketuk barang untuk menggantinya' : '';
+    $('#petunjuk').textContent = UI.tandai ? 'Ketuk bagian yang mau diubah' : UI.barang ? '' : k.mode === 'masuk' ? (bolehTukar ? 'Geser menengok, ketuk untuk ganti' : 'Geser untuk menengok') : bolehTukar && k.lantai !== 'utuh' ? 'Ketuk barang untuk menggantinya' : '';
     $('.d3').classList.toggle('menandai', !!UI.tandai);
     jm = [...cat(), ...(UI.baru ? [UI.baru] : [])];
     $('#jarum').innerHTML = jm.map((c) => `<button class="jarum ${c.status}" id="j-${c.id}" data-a="lihat" data-v="${c.id}" hidden aria-label="Catatan ${c.no}, ${esc(c.ruang)}"><span>${c.no}</span></button>`).join('');

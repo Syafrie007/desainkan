@@ -21,10 +21,10 @@ if JN == 'katalog':
         pt = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box if abs((o.matrix_world @ Vector(o.bound_box[0])).x - q['x']) < 1.9]
         if not pt: print('kosong', q['pilih']); continue
         lo, hi = [Vector([f(p[i] for p in pt) for i in range(3)]) for f in (min, max)]; pu = (lo + hi) / 2; r = (hi - lo).length / 2; m = Vector((pu.x, pu.z, -pu.y)); a = Vector((.55, .1, -1) if q['jenis'] in ('lukisan', 'layar') else (.55, .5, 1) if q['jenis'] == 'kloset' else (.55, 1.1, -1) if q['jenis'] == 'karpet' else (.55, .42, -1)).normalized()
-        bidik(m + a * r * 3.55, m, 34); jepret(f'{AKAR}/aset/katalog/{q["pilih"]}.webp', 300, 240, .6)
+        bidik(m + a * r * (4.5 if hi.z - lo.z > 1.3 * r else 4.1), m, 34); jepret(f'{AKAR}/aset/katalog/{q["pilih"]}.webp', 300, 240, .3)
 else:
     if JN == 'gaya':
-        langit(sc, 1); latar(sc, obs); matahari(sc, 3.6); lampu(sc, rumah, 1.4); r = rumah; p = 9.2 if ID == 'klasik' else 8.7; bidik((r['lebar'] / 2 + 13.5, 3.4, r['panjang'] / 2 + 23), (r['lebar'] / 2 + .3, 3.5, r['panjang'] / 2 + 1.2), 32); jepret(f'{AKAR}/src/foto/{ID}.jpg', 960, 720, -.35); sys.exit()
+        langit(sc, 1); latar(sc, obs, True); matahari(sc, 3.6); lampu(sc, rumah, 1.4); r = rumah; p = 9.2 if ID == 'klasik' else 8.7; bidik((r['lebar'] / 2 + 13.5, 3.4, r['panjang'] / 2 + 23), (r['lebar'] / 2 + .3, 3.5, r['panjang'] / 2 + 1.2), 38); jepret(f'{AKAR}/src/foto/{ID}.jpg', 960, 720, 0); sys.exit()
     langit(sc, 1.25); latar(sc, obs); mt = matahari(sc, 4.2); lp = lampu(sc, rumah, 1.5, (1, .9, .78))
     if not HANYA or 'luar' in HANYA: bidik((-4.6, 1.7, 21.6), (4.4, 1.7, 7.5), 54, True); cd.shift_y = .115; jepret(f'{AKAR}/aset/foto/{ID}-luar.webp', 1200, 800, -.15); cd.shift_y = 0
     sc.view_settings.use_white_balance = True; sc.view_settings.white_balance_temperature = 5600

@@ -40,7 +40,7 @@ def bahan():
         elif n == 'daun':
             a = N.new('ShaderNodeVertexColor'); g = N.new('ShaderNodeHueSaturation'); l.new(a.outputs[0], bs.inputs['Base Color']); t = N.new('ShaderNodeBsdfTranslucent'); l.new(a.outputs[0], t.inputs[0]); x = N.new('ShaderNodeMixShader'); x.inputs[0].default_value = .3; l.new(bs.outputs[0], x.inputs[1]); l.new(t.outputs[0], x.inputs[2]); l.new(x.outputs[0], out.inputs[0])
 
-def latar(sc, obs):
+def latar(sc, obs, kanan=False):
     """Khusus foto: langit biru berawan tipis untuk kamera, dan deretan pohon di kejauhan."""
     w = sc.world.node_tree; N, l = w.nodes, w.links; bg = N['Background']; out = next(q for q in N if q.type == 'OUTPUT_WORLD'); lp = N.new('ShaderNodeLightPath'); tc = N.new('ShaderNodeTexCoord'); sp = N.new('ShaderNodeSeparateXYZ'); r = N.new('ShaderNodeValToRGB'); l.new(tc.outputs['Generated'], sp.inputs[0]); l.new(sp.outputs[2], r.inputs[0])
     e = r.color_ramp.elements; e[0].position = 0; e[0].color = (.72, .83, .95, 1); e[1].position = .7; e[1].color = (.13, .3, .62, 1); q = e.new(.18); q.color = (.42, .62, .88, 1)
@@ -54,6 +54,7 @@ def latar(sc, obs):
         a = R.uniform(0, 6.283); q = R.uniform(14.5, 25); x, z = 4.2 + math.cos(a) * q, 4 + math.sin(a) * q
         if 11.5 < z < 19 or (z > 11 and abs(x - 3) < 9): continue
         if math.hypot(x + 4.6, z - 21.6) < 11 or (x < 0 and z > 8 and x + 4.6 > -9): continue
+        if kanan and x > 3 and z > 6: continue  # foto gaya diambil dari kanan depan
         o = bpy.data.objects.new('ph', me); s = R.uniform(1.3, 2.6); o.scale = (s * R.uniform(.9, 1.4), s * R.uniform(.9, 1.4), s); o.rotation_euler.z = R.uniform(0, 6.28); o.location = b(x, -.4 - s * R.uniform(.5, .9), z); sc.collection.objects.link(o)
     g = bpy.data.materials.new('tanah'); g.use_nodes = True; g.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.13, .16, .06, 1); g.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1; bpy.ops.mesh.primitive_plane_add(size=300, location=(4, -4, -.45)); bpy.context.object.data.materials.append(g)
     # halaman samping dan belakang berumput

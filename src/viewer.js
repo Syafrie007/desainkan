@@ -397,7 +397,7 @@ export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = fa
   };
   const ro = new ResizeObserver(ukur); ro.observe(wadah);
   const arahSun = (a, b) => { const r = 0.028 * Math.sqrt(a), f = b * 6.283; sun.position.copy(sun.target.position).addScaledVector(V(ARAH.x + r * Math.cos(f), ARAH.y + r * Math.sin(f) * 0.6, ARAH.z - r * Math.cos(f)).normalize(), 32); };
-  const tampil = (t) => { const u = cetak.material.uniforms; u.a.value = rtDasar.texture; u.b.value = rtA.texture; u.t.value = t; const m = S.mode === 'masuk' && matang; u.e.value.set(...(m ? [1.6, 1.74, 2.05] : [1.02, 1.02, 1.02])); renderer.setRenderTarget(null); cetak.render(renderer); };
+  const tampil = (t) => { const u = cetak.material.uniforms; u.a.value = rtDasar.texture; u.b.value = rtA.texture; u.t.value = t; const m = S.mode === 'masuk' && matang; u.e.value.set(...(m ? [1.55, 1.84, 2.45] : [1.02, 1.02, 1.02])); renderer.setRenderTarget(null); cetak.render(renderer); };
   // Bayangan dari langit hanya milik barang: bayangan bangunan sudah ada di peta cahaya.
   const pelempar = []; let daftarLama = 0;
   const saring = (hanyaBarang) => { for (const o of pelempar) o.castShadow = !hanyaBarang; };

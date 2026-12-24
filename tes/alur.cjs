@@ -42,7 +42,7 @@ const { layani } = require('../alat/server.cjs');
         await a('tandai'); const b = await p.locator('canvas').boundingBox(); await p.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
         await p.waitForSelector('#isi-catat'); if (i === 1) await foto('draf-menulis'); await p.fill('#isi-catat', i === 1 ? 'Meja makan dekatkan ke dapur' : 'Tambah colokan <i>'); await p.click('#f-catat .kuning');
       }
-      await a('lantai', '0'); await ketukBarang('0-sofa1'); await p.waitForSelector('.rak'); await foto('ganti-sofa'); await a('pilih-barang', 'sofa-zaitun'); cek(await p.getAttribute('[data-v=sofa-zaitun]', 'aria-pressed') === 'true', 'sofa terpilih');
+      await a('lantai', '0'); await ketukBarang('0-sofa2'); await p.waitForSelector('.rak'); await foto('ganti-sofa'); await a('pilih-barang', 'sofa-zaitun'); cek(await p.getAttribute('[data-v=sofa-zaitun]', 'aria-pressed') === 'true', 'sofa terpilih');
       await a('pilih-barang', 'kosong'); await a('barang-asli'); await a('pilih-barang', 'sofa-tan'); await a('tutup-barang');
       cek(await p.locator('.butir').count() === 2, 'dua catatan'); await p.waitForFunction(() => document.querySelectorAll('.jarum:not([hidden])').length === 2); await foto('draf-jarum');
       await a('kirim-revisi'); await foto('pesanan-revisi');
