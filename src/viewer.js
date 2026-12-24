@@ -185,7 +185,7 @@ export function buatViewer(wadah, { rumah, geser = 0, onKetuk = null, gulir = fa
   rumah.lantai.forEach((L, i) => {
     const g = new THREE.Group(), isi = new THREE.Group(), penuh = new THREE.Group(), cut = new THREE.Group(), Ki = new Kumpulan(alias), Kp = new Kumpulan(alias), Kc = new Kumpulan(alias);
     g.position.y = i * FF;
-    for (const [x, z, w, d] of L.pelat) Ki.balok('plester', x, -0.2, z, w, 0.2, d);
+    for (const [x, z, w, d] of L.pelat) { Ki.balok('plester', x, -0.2, z, w, 0.2, d); Ki.balok('ubin', x, 0, z, w, 0.008, d); }
     for (const r of L.ruang) Ki.balok(r.lantai || LANTAI[r.jenis], r.x, 0, r.z, r.w, 0.014, r.d);
     for (const w of L.dinding) { const ds = i && w.luar ? -0.2 : 0; dinding(Kp, w, HD, false, ds); dinding(Kc, w, POTONG, true, ds); }
     for (const [[ax, az], [bx, bz], jenis] of L.pagar) {
